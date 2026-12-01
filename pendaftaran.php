@@ -83,7 +83,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['daftar_sekarang'])) {
                 // Insert ke database
                 $stmt = $conn->prepare("INSERT INTO pendaftaran (username, password, nama_lengkap, nik, telepon, usia, jenis_kelamin, program_pilihan, lulusan_sekolah, nama_sekolah_asal, alamat, foto_kk, pasfoto, berkas_sk, tanggal_daftar, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
                 
-                // PERBAIKAN: Ubah string bind_param menjadi "sssssissssssssss" (hanya usia yang 'i', sisanya 's')
                 $stmt->bind_param("sssssissssssssss", 
                     $username, $password, $nama_lengkap, $nik, $telepon, 
                     $usia, $jenis_kelamin, $program_pilihan, $lulusan_sekolah, 
@@ -117,22 +116,22 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['daftar_sekarang'])) {
 <body class="bg-slate-100 min-h-screen flex flex-col justify-between font-sans text-slate-800">
 
 <!-- Header Sederhana / Root Header -->
-<header class="bg-white border-b border-slate-200 py-4 shadow-sm">
+<header class="bg-white border-b border-slate-200 py-4 shadow-sm sticky top-0 z-40">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-        <!-- Bagian Kiri: Logo & Nama Instansi (Bisa Diklik) -->
-        <a href="http://localhost/LPK_PBK/index.php" class="flex items-center space-x-3 group focus:outline-none">
-            <img src="assets/img/logo.png" alt="Logo LPK" class="w-12 h-12 sm:w-14 sm:h-14 object-contain rounded-xl bg-slate-50 p-1.5 border border-slate-200 shadow-sm transition group-hover:scale-105">
+        <!-- Bagian Kiri: Logo & Nama Instansi (Mengarah ke index.php root) -->
+        <a href="index.php" class="flex items-center space-x-3 group focus:outline-none">
+            <img src="assets/img/Logo.png" alt="Logo LPK" class="w-12 h-12 sm:w-14 sm:h-14 object-contain rounded-xl bg-slate-50 p-1.5 border border-slate-200 shadow-sm transition group-hover:scale-105">
             <div>
                 <span class="font-bold text-slate-800 text-base sm:text-lg block tracking-tight group-hover:text-indigo-600 transition">LPK Bhakti Kencana</span>
                 <span class="text-xs text-slate-500 font-medium">Cianjur, Jawa Barat</span>
             </div>
         </a>
 
-        <!-- Bagian Kanan (Opsional: Status Sistem) -->
+        <!-- Bagian Kanan: Tombol Login Peserta -->
         <div class="flex items-center space-x-3">
-            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                ● Sistem Aktif
-            </span>
+            <a href="login-peserta.php" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold px-4 py-2 rounded-xl text-xs sm:text-sm transition border border-indigo-200 shadow-xs flex items-center gap-1.5">
+                <span>🔐 Sudah Punya Akun? Login</span>
+            </a>
         </div>
     </div>
 </header>
@@ -248,13 +247,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['daftar_sekarang'])) {
                         <input type="file" name="pasfoto" accept="image/*" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ijazah /Berkas Pendukung</label>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ijazah / Berkas Pendukung</label>
                         <input type="file" name="berkas_sk" accept="image/*,.pdf" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
                     </div>
                 </div>
 
                 <div class="pt-6 border-t border-slate-100 flex justify-end">
-                    <button type="submit" name="daftar_sekarang" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-8 py-3 rounded-xl text-sm transition shadow-lg shadow-indigo-200">
+                    <button type="submit" name="daftar_sekarang" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-8 py-3 rounded-xl text-sm transition shadow-lg shadow-indigo-200 cursor-pointer">
                         🚀 Kirim Pendaftaran Sekarang
                     </button>
                 </div>

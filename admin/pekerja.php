@@ -26,9 +26,6 @@ if (!is_dir($upload_dir_img)) {
     mkdir($upload_dir_img, 0777, true);
 }
 
-// Directory untuk pendaftaran (assets/uploads/)
-$upload_dir_uploads = "../assets/uploads/";
-
 // 1. PROSES TAMBAH PEKERJA (Blokir jika Koordinator)
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['tambah_pekerja'])) {
     if ($is_koordinator) {
@@ -185,27 +182,39 @@ if (isset($_GET['hapus'])) {
     }
 }
 
-// 4. PENANGANAN FILTER DATA
+// 4. PENANGANAN FILTER DATA & JOIN KE TABEL BOOKING & PELANGGAN
 $filter_spesialisasi = isset($_GET['spesialisasi']) ? trim($_GET['spesialisasi']) : '';
 $filter_status = isset($_GET['status_pekerja']) ? trim($_GET['status_pekerja']) : '';
 
-$query_sql = "SELECT * FROM pekerja WHERE 1=1";
+// Query menggunakan LEFT JOIN ke tabel booking dan pelanggan berdasarkan pekerja_id
+$query_sql = "SELECT p.*, 
+                     b.layanan AS booking_layanan, 
+                     b.tanggal_mulai AS booking_tgl_mulai, 
+                     b.tanggal_selesai AS booking_tgl_selesai, 
+                     b.status_booking, 
+                     pl.nama_pelanggan AS tugas_nama_pelanggan, 
+                     pl.telepon AS tugas_telepon_pelanggan,
+                     pl.alamat AS tugas_alamat
+              FROM pekerja p 
+              LEFT JOIN booking b ON p.id = b.pekerja_id AND (b.status_booking = 'Sedang Berjalan' OR b.status_booking = 'Dikonfirmasi')
+              LEFT JOIN pelanggan pl ON b.pelanggan_id = pl.id
+              WHERE 1=1";
 $params = [];
 $types = "";
 
 if (!empty($filter_spesialisasi)) {
-    $query_sql .= " AND spesialisasi = ?";
+    $query_sql .= " AND p.spesialisasi = ?";
     $params[] = $filter_spesialisasi;
     $types .= "s";
 }
 
 if (!empty($filter_status)) {
-    $query_sql .= " AND status_pekerja = ?";
+    $query_sql .= " AND p.status_pekerja = ?";
     $params[] = $filter_status;
     $types .= "s";
 }
 
-$query_sql .= " ORDER BY id DESC";
+$query_sql .= " GROUP BY p.id ORDER BY p.id DESC";
 
 if (!empty($params)) {
     $stmt_filter = $conn->prepare($query_sql);
@@ -232,17 +241,21 @@ $result_pendaftaran_all = $conn->query("
 ");
 ?>
 
+<!-- OVERLAY GELAP KHUSUS MOBILE UNTUK MENUTUP SIDEBAR -->
+<div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/40 z-40 hidden md:hidden transition-opacity"></div>
+
 <div class="min-h-screen flex flex-col justify-between bg-slate-50 md:ml-64 transition-all duration-300">
     <div>
         <!-- Topbar Mobile -->
         <header class="bg-white border-b border-slate-200 h-16 flex items-center justify-between px-6 sticky top-0 z-30 md:hidden">
-            <button onclick="toggleSidebar()" class="text-slate-600 hover:text-slate-900 focus:outline-none p-2 rounded-lg hover:bg-slate-100">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
-                </svg>
-            </button>
-            <span class="font-bold text-sm text-slate-800">Kelola Pekerja</span>
-            <div class="w-6"></div>
+            <div class="flex items-center space-x-3">
+                <button onclick="toggleSidebar()" class="text-slate-600 hover:text-slate-900 focus:outline-none p-2 rounded-lg hover:bg-slate-100 transition cursor-pointer">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                    </svg>
+                </button>
+                <span class="font-bold text-sm text-slate-800">Kelola Pekerja</span>
+            </div>
         </header>
 
         <!-- Konten Utama -->
@@ -286,7 +299,7 @@ $result_pendaftaran_all = $conn->query("
                     <p class="text-xs text-slate-500 mt-0.5">Kelola informasi tenaga medis, caregiver, babycare, dan daycare.</p>
                 </div>
                 <?php if (!$is_koordinator): ?>
-                    <button onclick="openAddModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-4 py-2.5 rounded-xl text-sm transition shadow-sm inline-flex items-center gap-2">
+                    <button onclick="openAddModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-4 py-2.5 rounded-xl text-sm transition shadow-sm inline-flex items-center gap-2 cursor-pointer">
                         <span>➕</span> Tambah Pekerja Baru
                     </button>
                 <?php endif; ?>
@@ -316,7 +329,7 @@ $result_pendaftaran_all = $conn->query("
                     </div>
 
                     <div class="flex gap-2">
-                        <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-xl text-sm transition shadow-sm">
+                        <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-xl text-sm transition shadow-sm cursor-pointer">
                             🔍 Filter Data
                         </button>
                         <a href="pekerja.php" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium py-2 px-4 rounded-xl text-sm transition flex items-center justify-center">
@@ -392,11 +405,11 @@ $result_pendaftaran_all = $conn->query("
                                         </td>
                                         <td class="p-4 text-center whitespace-nowrap">
                                             <div class="inline-flex items-center gap-1">
-                                                <button onclick="openDetailModal(<?php echo htmlspecialchars(json_encode($row)); ?>)" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-600 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition">
+                                                <button onclick="openDetailModal(<?php echo htmlspecialchars(json_encode($row)); ?>)" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-600 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition cursor-pointer">
                                                     👁️ Detail
                                                 </button>
                                                 <?php if (!$is_koordinator): ?>
-                                                    <button onclick="openEditModal(<?php echo htmlspecialchars(json_encode($row)); ?>)" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition">
+                                                    <button onclick="openEditModal(<?php echo htmlspecialchars(json_encode($row)); ?>)" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition cursor-pointer">
                                                         ✏️ Edit
                                                     </button>
                                                     <a href="pekerja.php?hapus=<?php echo $row['id']; ?>" onclick="return confirm('Yakin ingin menghapus data pekerja ini?');" class="bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition">
@@ -421,12 +434,12 @@ $result_pendaftaran_all = $conn->query("
     </div>
 
     <?php if (!$is_koordinator): ?>
-    <!-- MODAL FORM (TAMBAH & EDIT) - Hanya dirender jika bukan Koordinator -->
+    <!-- MODAL FORM (TAMBAH & EDIT) -->
     <div id="pekerjaModal" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 hidden backdrop-blur-sm transition-all">
-        <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all max-h-[90vh] flex flex-col">
+        <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all max-h-[90vh] flex flex-col" onclick="event.stopPropagation()">
             <div class="bg-indigo-900 text-white px-6 py-4 flex justify-between items-center flex-shrink-0">
                 <h3 id="modalTitle" class="font-bold text-sm">➕ Tambah Pekerja Baru</h3>
-                <button onclick="closeModal()" class="text-slate-300 hover:text-white p-1 rounded-lg transition">✕</button>
+                <button onclick="closeModal()" class="text-slate-300 hover:text-white p-1 rounded-lg transition cursor-pointer">✕</button>
             </div>
 
             <form id="pekerjaForm" action="pekerja.php" method="POST" enctype="multipart/form-data" class="p-6 space-y-4 overflow-y-auto flex-1">
@@ -436,7 +449,6 @@ $result_pendaftaran_all = $conn->query("
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Pendaftar *</label>
-                        
                         <select id="pendaftaranIdSelect" name="pendaftaran_id" required onchange="previewPasfoto(this)" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed">
                             <option value="" disabled selected>-- Pilih Peserta --</option>
                             <?php 
@@ -542,8 +554,8 @@ $result_pendaftaran_all = $conn->query("
                 </div>
 
                 <div class="flex justify-end space-x-3 pt-4 border-t border-slate-100">
-                    <button type="button" onclick="closeModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-5 py-2.5 rounded-xl text-sm font-medium transition">Batal</button>
-                    <button type="submit" id="submitBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl text-sm font-medium transition shadow-sm">Simpan</button>
+                    <button type="button" onclick="closeModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-5 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer">Batal</button>
+                    <button type="submit" id="submitBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl text-sm font-medium transition shadow-sm cursor-pointer">Simpan</button>
                 </div>
             </form>
         </div>
@@ -552,8 +564,8 @@ $result_pendaftaran_all = $conn->query("
 
     <!-- MODAL DETAIL -->
     <div id="detailModal" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 hidden backdrop-blur-sm transition-all">
-        <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all text-center p-6 relative max-h-[90vh] overflow-y-auto">
-            <button onclick="closeDetailModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1 rounded-lg transition">✕</button>
+        <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all text-center p-6 relative max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+            <button onclick="closeDetailModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1 rounded-lg transition cursor-pointer">✕</button>
             
             <div class="w-24 h-24 rounded-2xl overflow-hidden border-4 border-indigo-100 mx-auto mb-4 shadow-md bg-slate-100 flex items-center justify-center">
                 <img id="detailFoto" src="" alt="Foto Pekerja" class="w-full h-full object-cover hidden">
@@ -567,11 +579,21 @@ $result_pendaftaran_all = $conn->query("
             <div class="text-left space-y-2.5 bg-slate-50 p-4 rounded-2xl border border-slate-200 mb-4 text-xs">
                 <div><span class="font-semibold text-slate-400 block uppercase">Pengalaman:</span> <span id="detailPengalaman" class="text-slate-800 font-medium"></span></div>
                 <div><span class="font-semibold text-slate-400 block uppercase">Jam Kerja / Sistem:</span> <span id="detailJamKerja" class="text-slate-800 font-medium"></span></div>
+                
+                <!-- INFORMASI TUGAS / BOOKING KLIEN -->
+                <div id="detailTugasWrapper" class="hidden bg-indigo-50/70 p-3 rounded-xl border border-indigo-100 space-y-1">
+                    <span class="font-bold text-indigo-900 uppercase block text-[11px]">📍 Penugasan Aktif (Booking):</span>
+                    <div><span class="font-semibold text-slate-500">Nama Pelanggan:</span> <span id="detailPelanggan" class="text-indigo-900 font-bold"></span></div>
+                    <div><span class="font-semibold text-slate-500">No. Telepon:</span> <span id="detailTeleponPelanggan" class="text-slate-700"></span></div>
+                    <div><span class="font-semibold text-slate-500">Layanan:</span> <span id="detailLayananBooking" class="text-indigo-600 font-semibold"></span></div>
+                    <div><span class="font-semibold text-slate-500">Alamat Klien:</span> <span id="detailAlamatTugas" class="text-slate-700"></span></div>
+                </div>
+
                 <div id="detailKontrakWrapper"><span class="font-semibold text-slate-400 block uppercase">Periode Kontrak:</span> <span id="detailKontrak" class="text-slate-800 font-medium"></span></div>
                 <div><span class="font-semibold text-slate-400 block uppercase">Deskripsi & Biografi:</span> <p id="detailDeskripsi" class="text-slate-700 leading-relaxed italic mt-1"></p></div>
             </div>
 
-            <button onclick="closeDetailModal()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-sm font-medium transition shadow-sm">Tutup</button>
+            <button onclick="closeDetailModal()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-sm font-medium transition shadow-sm cursor-pointer">Tutup</button>
         </div>
     </div>
 
@@ -743,6 +765,24 @@ $result_pendaftaran_all = $conn->query("
             document.getElementById('detailPengalaman').innerText = pekerja.pengalaman ? pekerja.pengalaman : "Tidak dicantumkan";
             document.getElementById('detailJamKerja').innerText = pekerja.jam_kerja ? pekerja.jam_kerja : "-";
             
+            // Tampilkan Info Penugasan / Booking dari Tabel Booking & Pelanggan
+            const tugasWrapper = document.getElementById('detailTugasWrapper');
+            if (pekerja.status_pekerja === 'Sedang Bertugas' && pekerja.tugas_nama_pelanggan) {
+                tugasWrapper.style.display = 'block';
+                document.getElementById('detailPelanggan').innerText = pekerja.tugas_nama_pelanggan;
+                document.getElementById('detailTeleponPelanggan').innerText = pekerja.tugas_telepon_pelanggan || '-';
+                document.getElementById('detailLayananBooking').innerText = pekerja.booking_layanan || pekerja.spesialisasi;
+                document.getElementById('detailAlamatTugas').innerText = pekerja.tugas_alamat || '-';
+            } else if (pekerja.status_pekerja === 'Sedang Bertugas') {
+                tugasWrapper.style.display = 'block';
+                document.getElementById('detailPelanggan').innerText = "Sedang Bertugas";
+                document.getElementById('detailTeleponPelanggan').innerText = "-";
+                document.getElementById('detailLayananBooking').innerText = pekerja.spesialisasi;
+                document.getElementById('detailAlamatTugas').innerText = "Belum ada data booking aktif yang terhubung.";
+            } else {
+                tugasWrapper.style.display = 'none';
+            }
+
             const kontrakWrapper = document.getElementById('detailKontrakWrapper');
             if (pekerja.status_pekerja === 'Sedang Bertugas' && pekerja.tanggal_mulai) {
                 kontrakWrapper.style.display = 'block';
@@ -794,7 +834,6 @@ $result_pendaftaran_all = $conn->query("
         });
         <?php endif; ?>
     </script>
-
 
 </div>
 

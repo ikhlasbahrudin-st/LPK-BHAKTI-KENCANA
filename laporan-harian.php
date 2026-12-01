@@ -13,6 +13,105 @@ if (!$peserta_id) {
 }
 
 require_once 'config.php';
+
+// Pastikan kolom gambar_balasan tersedia di database
+@$conn->query("ALTER TABLE laporan_harian ADD COLUMN IF NOT EXISTS gambar_balasan VARCHAR(255) NULL AFTER foto_bukti");
+
+// HANDLE AJAX: Tandai pesan sebagai sudah dibaca dan catat total pesan koordinator saat ini
+if (isset($_GET['mark_read']) && intval($_GET['mark_read']) > 0) {
+    $lap_id = intval($_GET['mark_read']);
+    
+    $q_curr = $conn->prepare("SELECT masukan_koordinator FROM laporan_harian WHERE id = ?");
+    $q_curr->bind_param("i", $lap_id);
+    $q_curr->execute();
+    $res_curr = $q_curr->get_result()->fetch_assoc();
+    $q_curr->close();
+
+    $teks_sekarang = $res_curr['masukan_koordinator'] ?? '';
+    
+    $total_pesan_koordinator = 0;
+    if (!empty($teks_sekarang)) {
+        preg_match_all('/\[(.*?) - \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\]:/i', $teks_sekarang, $matches);
+        if (!empty($matches[1])) {
+            foreach ($matches[1] as $sender) {
+                if (stripos(trim($sender), 'peserta') === false) {
+                    $total_pesan_koordinator++;
+                }
+            }
+        }
+    }
+
+    $stmt_mark = $conn->prepare("UPDATE laporan_harian SET status_baca_peserta = 1, last_read_count = ? WHERE id = ?");
+    $stmt_mark->bind_param("ii", $total_pesan_koordinator, $lap_id);
+    $stmt_mark->execute();
+    $stmt_mark->close();
+    exit;
+}
+
+// HANDLE AJAX: Kirim balasan teks & gambar dari peserta ke koordinator
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['kirim_pesan_peserta'])) {
+    while (ob_get_level()) {
+        ob_end_clean();
+    }
+    header('Content-Type: application/json');
+
+    $laporan_id = intval($_POST['laporan_id']);
+    $pesan_baru = trim($_POST['isi_pesan']);
+
+    if ($laporan_id > 0 && (!empty($pesan_baru) || (isset($_FILES['gambar_balasan']) && $_FILES['gambar_balasan']['error'] == 0))) {
+        
+        $upload_dir = "assets/uploads/laporan/";
+        if (!is_dir($upload_dir)) {
+            mkdir($upload_dir, 0777, true);
+        }
+
+        $gambar_balasan_name = null;
+        if (isset($_FILES['gambar_balasan']) && $_FILES['gambar_balasan']['error'] == 0) {
+            $ext = pathinfo($_FILES['gambar_balasan']['name'], PATHINFO_EXTENSION);
+            $gambar_balasan_name = "balasan_peserta_" . time() . "_" . uniqid() . "." . $ext;
+            move_uploaded_file($_FILES['gambar_balasan']['tmp_name'], $upload_dir . $gambar_balasan_name);
+        }
+
+        $q_old = $conn->prepare("SELECT masukan_koordinator, gambar_balasan FROM laporan_harian WHERE id = ?");
+        $q_old->bind_param("i", $laporan_id);
+        $q_old->execute();
+        $res_old = $q_old->get_result()->fetch_assoc();
+        $q_old->close();
+
+        $timestamp = date('d/m/Y H:i');
+        
+        // Sisipkan tag [img:nama_file.jpg] agar gambar tampil langsung di dalam chat bubble
+        $lampiran_tag = $gambar_balasan_name ? "\n[img:$gambar_balasan_name]" : "";
+        $format_pesan = "\n[Peserta - $timestamp]:\n" . (!empty($pesan_baru) ? $pesan_baru : '(Mengirim Lampiran Gambar)') . $lampiran_tag;
+        $pesan_gabungan = (isset($res_old['masukan_koordinator']) ? $res_old['masukan_koordinator'] : '') . $format_pesan;
+
+        $final_gambar_balasan = $gambar_balasan_name ? $gambar_balasan_name : $res_old['gambar_balasan'];
+
+        $total_pesan_koordinator = 0;
+        preg_match_all('/\[(.*?) - \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\]:/i', $pesan_gabungan, $matches);
+        if (!empty($matches[1])) {
+            foreach ($matches[1] as $sender) {
+                if (stripos(trim($sender), 'peserta') === false) {
+                    $total_pesan_koordinator++;
+                }
+            }
+        }
+
+        $stmt_up = $conn->prepare("UPDATE laporan_harian SET masukan_koordinator = ?, gambar_balasan = ?, status_baca_admin = 0, status_baca_peserta = 1, last_read_count = ? WHERE id = ?");
+        $stmt_up->bind_param("ssii", $pesan_gabungan, $final_gambar_balasan, $total_pesan_koordinator, $laporan_id);
+        
+        if ($stmt_up->execute()) {
+            echo json_encode(['status' => 'success']);
+        } else {
+            echo json_encode(['status' => 'error', 'message' => $stmt_up->error]);
+        }
+        $stmt_up->close();
+    } else {
+        echo json_encode(['status' => 'error', 'message' => 'ID Laporan atau Pesan/Gambar kosong.']);
+    }
+    exit;
+}
+
 include 'header.php';
 
 $sukses = "";
@@ -50,12 +149,6 @@ if (isset($_GET['status'])) {
     }
 }
 
-// Direktori khusus upload bukti laporan
-$upload_dir = "assets/uploads/laporan/";
-if (!is_dir($upload_dir)) {
-    mkdir($upload_dir, 0777, true);
-}
-
 // Tangani Proses Simpan (Insert) atau Update (Edit) via Modal Pop-up
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['simpan_laporan'])) {
     if (strtolower($status_peserta) === 'diperiksa') {
@@ -63,15 +156,19 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['simpan_laporan'])) {
     } elseif (!$pekerja_id) {
         $error = "Data Anda belum terdaftar di data pekerja/penempatan.";
     } else {
-        $pelanggan_id       = !empty($_POST['pelanggan_id']) ? trim($_POST['pelanggan_id']) : 1;
+        $pelanggan_id         = !empty($_POST['pelanggan_id']) ? trim($_POST['pelanggan_id']) : 1;
         $tanggal_laporan    = trim($_POST['tanggal_laporan']);
-        // Kategori tugas dipaksa mengambil dari data pekerja yang tersimpan agar aman dari manipulasi form
-        $kategori_tugas     = $spesialisasi_pekerja; 
+        $kategori_tugas     = !empty($_POST['kategori_tugas']) ? trim($_POST['kategori_tugas']) : $spesialisasi_pekerja; 
         $deskripsi_kegiatan = trim($_POST['deskripsi_kegiatan']);
         $kendala            = trim($_POST['kendala']);
         $latitude           = !empty($_POST['latitude']) ? trim($_POST['latitude']) : null;
         $longitude          = !empty($_POST['longitude']) ? trim($_POST['longitude']) : null;
         $laporan_id         = $_POST['laporan_id'] ?? null; 
+
+        $folder_tanggal = "assets/uploads/laporan/" . $tanggal_laporan . "/";
+        if (!is_dir($folder_tanggal)) {
+            mkdir($folder_tanggal, 0777, true);
+        }
 
         $foto_bukti = null;
 
@@ -79,17 +176,21 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['simpan_laporan'])) {
             $data_uri = $_POST['captured_image'];
             $encoded_image = explode(",", $data_uri)[1];
             $decoded_image = base64_decode($encoded_image);
-            $foto_bukti = "laporan_cam_" . time() . "_" . uniqid() . ".jpg";
-            file_put_contents($upload_dir . $foto_bukti, $decoded_image);
+            $foto_nama_file = "laporan_cam_" . time() . "_" . uniqid() . ".jpg";
+            
+            file_put_contents($folder_tanggal . $foto_nama_file, $decoded_image);
+            $foto_bukti = $tanggal_laporan . "/" . $foto_nama_file;
+
         } elseif (isset($_FILES['foto_bukti']) && $_FILES['foto_bukti']['error'] == 0) {
             $ext = pathinfo($_FILES['foto_bukti']['name'], PATHINFO_EXTENSION);
-            $foto_bukti = "laporan_" . time() . "_" . uniqid() . "." . $ext;
-            move_uploaded_file($_FILES['foto_bukti']['tmp_name'], $upload_dir . $foto_bukti);
+            $foto_nama_file = "laporan_" . time() . "_" . uniqid() . "." . $ext;
+            
+            move_uploaded_file($_FILES['foto_bukti']['tmp_name'], $folder_tanggal . $foto_nama_file);
+            $foto_bukti = $tanggal_laporan . "/" . $foto_nama_file;
         }
 
         if (!empty($tanggal_laporan) && !empty($kategori_tugas) && !empty($deskripsi_kegiatan)) {
             if (!empty($laporan_id)) {
-                // LOGIKA UPDATE
                 if ($foto_bukti) {
                     $stmt_old = $conn->prepare("SELECT foto_bukti FROM laporan_harian WHERE id = ? AND pekerja_id = ?");
                     $stmt_old->bind_param("ii", $laporan_id, $pekerja_id);
@@ -97,8 +198,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['simpan_laporan'])) {
                     $old_data = $stmt_old->get_result()->fetch_assoc();
                     $stmt_old->close();
 
-                    if ($old_data && !empty($old_data['foto_bukti']) && file_exists($upload_dir . $old_data['foto_bukti'])) {
-                        unlink($upload_dir . $old_data['foto_bukti']);
+                    if ($old_data && !empty($old_data['foto_bukti']) && file_exists("assets/uploads/laporan/" . $old_data['foto_bukti'])) {
+                        unlink("assets/uploads/laporan/" . $old_data['foto_bukti']);
                     }
 
                     $stmt = $conn->prepare("UPDATE laporan_harian SET tanggal_laporan = ?, kategori_tugas = ?, deskripsi_kegiatan = ?, kendala = ?, foto_bukti = ?, latitude = ?, longitude = ? WHERE id = ? AND pekerja_id = ?");
@@ -117,7 +218,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['simpan_laporan'])) {
                 }
                 $stmt->close();
             } else {
-                // LOGIKA INSERT BARU
                 $created_at = date('Y-m-d H:i:s');
                 $stmt = $conn->prepare("INSERT INTO laporan_harian (pekerja_id, pelanggan_id, tanggal_laporan, kategori_tugas, deskripsi_kegiatan, kendala, foto_bukti, latitude, longitude, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
                 $stmt->bind_param("iissssssss", $pekerja_id, $pelanggan_id, $tanggal_laporan, $kategori_tugas, $deskripsi_kegiatan, $kendala, $foto_bukti, $latitude, $longitude, $created_at);
@@ -137,7 +237,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['simpan_laporan'])) {
     }
 }
 
-// Ambil daftar laporan berdasarkan pekerja_id yang sedang login beserta JOIN ke tabel admins untuk nama koordinator
 $riwayat_laporan = [];
 if ($pekerja_id) {
     $stmt_riwayat = $conn->prepare("SELECT l.*, a.nama_lengkap AS nama_admin_koordinator FROM laporan_harian l LEFT JOIN admins a ON l.admin_id = a.id WHERE l.pekerja_id = ? ORDER BY l.tanggal_laporan DESC, l.created_at DESC");
@@ -152,7 +251,7 @@ if ($pekerja_id) {
 <?php include 'sidebar.php'; ?>
 
 <!-- Main Wrapper -->
-<main class="flex-1 flex flex-col h-screen overflow-y-auto">
+<main class="flex-1 flex flex-col h-screen overflow-y-auto bg-slate-50">
     <!-- Top Bar -->
     <header class="bg-white border-b border-slate-200 px-6 md:px-8 py-4 flex justify-between items-center shadow-sm sticky top-0 z-30">
         <div class="flex items-center space-x-3">
@@ -167,7 +266,7 @@ if ($pekerja_id) {
     </header>
 
     <!-- Content Body -->
-    <div class="p-6 md:p-8 max-w-5xl w-full space-y-6">
+    <div class="p-4 sm:p-6 md:p-8 max-w-5xl w-full mx-auto space-y-6">
         
         <!-- Notifikasi & Status -->
         <div id="alertNotification">
@@ -202,77 +301,160 @@ if ($pekerja_id) {
             <?php endif; ?>
         </div>
 
-        <!-- Halaman Utama: Hanya Menampilkan Header & Tabel Riwayat -->
-        <div class="bg-white border border-slate-200 rounded-3xl p-6 md:p-8 shadow-sm">
+        <!-- Halaman Utama -->
+        <div class="bg-white border border-slate-200 rounded-3xl p-5 sm:p-8 shadow-sm">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
                 <div>
-                    <h2 class="text-lg font-bold text-slate-900">Riwayat Laporan Saya</h2>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900">Riwayat Laporan Saya</h2>
                     <p class="text-xs text-slate-500 mt-0.5">Daftar laporan harian yang telah Anda kirimkan selama penempatan pelatihan.</p>
                 </div>
                 
                 <?php if (strtolower($status_peserta) !== 'diperiksa' && $pekerja_id): ?>
-                    <button type="button" onclick="openModalTambah()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2.5 rounded-xl text-xs transition shadow-md inline-flex items-center gap-2 cursor-pointer">
+                    <button type="button" onclick="openModalTambah()" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2.5 rounded-xl text-xs transition shadow-md inline-flex items-center justify-center gap-2 cursor-pointer">
                         <span>➕ Tambah Laporan Baru</span>
                     </button>
                 <?php endif; ?>
             </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse text-xs">
-                    <thead>
-                        <tr class="bg-slate-50 border-b border-slate-200 text-slate-700">
-                            <th class="p-3 font-semibold">Tanggal</th>
-                            <th class="p-3 font-semibold">Kategori</th>
-                            <th class="p-3 font-semibold">Deskripsi Kegiatan</th>
-                            <th class="p-3 font-semibold">Kendala</th>
-                            <th class="p-3 font-semibold">Foto & Koordinat</th>
-                            <th class="p-3 font-semibold text-center">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 text-slate-600">
-                        <?php if ($riwayat_laporan && $riwayat_laporan->num_rows > 0): ?>
-                            <?php while ($row = $riwayat_laporan->fetch_assoc()): ?>
-                                <tr>
-                                    <td class="p-3 whitespace-nowrap"><?php echo htmlspecialchars($row['tanggal_laporan']); ?></td>
-                                    <td class="p-3 whitespace-nowrap">
-                                        <span class="bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg font-medium">
-                                            <?php echo htmlspecialchars($row['kategori_tugas']); ?>
-                                        </span>
-                                    </td>
-                                    <td class="p-3 max-w-xs">
-                                        <p><?php echo nl2br(htmlspecialchars($row['deskripsi_kegiatan'])); ?></p>
-                                    </td>
-                                    <td class="p-3"><?php echo !empty($row['kendala']) ? nl2br(htmlspecialchars($row['kendala'])) : '<span class="text-slate-400 italic">Tidak ada</span>'; ?></td>
-                                    <td class="p-3 whitespace-nowrap space-y-1">
-                                        <?php if (!empty($row['foto_bukti'])): ?>
-                                            <div><a href="assets/uploads/laporan/<?php echo htmlspecialchars($row['foto_bukti']); ?>" target="_blank" class="text-emerald-600 hover:underline font-medium">🖼️ Lihat Foto</a></div>
-                                        <?php else: ?>
-                                            <div><span class="text-slate-400 italic">Tanpa Foto</span></div>
-                                        <?php endif; ?>
+            <!-- TAMPILAN RESPONSIF: DESKTOP & MOBILE -->
+            <div class="space-y-4">
+                <?php if ($riwayat_laporan && $riwayat_laporan->num_rows > 0): ?>
+                    <div class="hidden md:block overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-700">
+                                    <th class="p-3 font-semibold">Tanggal</th>
+                                    <th class="p-3 font-semibold">Kategori</th>
+                                    <th class="p-3 font-semibold">Deskripsi Kegiatan</th>
+                                    <th class="p-3 font-semibold">Kendala</th>
+                                    <th class="p-3 font-semibold">Foto & Koordinat</th>
+                                    <th class="p-3 font-semibold text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-slate-600">
+                                <?php while ($row = $riwayat_laporan->fetch_assoc()): 
+                                    $total_pesan_koordinator_sekarang = 0;
+                                    if (!empty($row['masukan_koordinator'])) {
+                                        preg_match_all('/\[(.*?) - \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\]:/i', $row['masukan_koordinator'], $matches);
+                                        if (!empty($matches[1])) {
+                                            foreach ($matches[1] as $sender) {
+                                                if (stripos(trim($sender), 'peserta') === false) {
+                                                    $total_pesan_koordinator_sekarang++;
+                                                }
+                                            }
+                                        }
+                                    }
+                                    $last_read_count = intval($row['last_read_count'] ?? 0);
+                                    $jumlah_pesan_baru = $total_pesan_koordinator_sekarang - $last_read_count;
+                                    if ($jumlah_pesan_baru < 0) {
+                                        $jumlah_pesan_baru = 0;
+                                    }
+                                ?>
+                                    <tr>
+                                        <td class="p-3 whitespace-nowrap"><?php echo htmlspecialchars($row['tanggal_laporan']); ?></td>
+                                        <td class="p-3 whitespace-nowrap">
+                                            <span class="bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg font-medium">
+                                                <?php echo htmlspecialchars($row['kategori_tugas']); ?>
+                                            </span>
+                                        </td>
+                                        <td class="p-3 max-w-xs">
+                                            <p><?php echo nl2br(htmlspecialchars($row['deskripsi_kegiatan'])); ?></p>
+                                        </td>
+                                        <td class="p-3"><?php echo !empty($row['kendala']) ? nl2br(htmlspecialchars($row['kendala'])) : '<span class="text-slate-400 italic">Tidak ada</span>'; ?></td>
+                                        <td class="p-3 whitespace-nowrap space-y-1">
+                                            <?php if (!empty($row['foto_bukti'])): ?>
+                                                <div><a href="assets/uploads/laporan/<?php echo htmlspecialchars($row['foto_bukti']); ?>" target="_blank" class="text-emerald-600 hover:underline font-medium">🖼️ Lihat Foto</a></div>
+                                            <?php else: ?>
+                                                <div><span class="text-slate-400 italic">Tanpa Foto</span></div>
+                                            <?php endif; ?>
 
-                                        <?php if (!empty($row['latitude']) && !empty($row['longitude'])): ?>
-                                            <div class="text-[11px] text-indigo-600 font-medium">📍 <?php echo htmlspecialchars($row['latitude']); ?>, <?php echo htmlspecialchars($row['longitude']); ?></div>
+                                            <?php if (!empty($row['latitude']) && !empty($row['longitude'])): ?>
+                                                <div class="text-[11px] text-indigo-600 font-medium">📍 <?php echo htmlspecialchars($row['latitude']); ?>, <?php echo htmlspecialchars($row['longitude']); ?></div>
+                                            <?php else: ?>
+                                                <div class="text-[11px] text-slate-400 italic">📍 Tanpa Koordinat</div>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="p-3 whitespace-nowrap text-center space-x-1">
+                                            <button type="button" onclick='bukaDetailModal(<?php echo json_encode($row); ?>, this)' class="relative bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-2.5 py-1.5 rounded-lg font-medium transition inline-flex items-center gap-1 cursor-pointer">
+                                                💬 Pesan
+                                                <?php if ($jumlah_pesan_baru > 0): ?>
+                                                    <span class="absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[9px] px-1.5 py-0.5 rounded-full font-extrabold animate-pulse"><?php echo $jumlah_pesan_baru; ?></span>
+                                                <?php endif; ?>
+                                            </button>
+                                            <button type="button" onclick='openModalEdit(<?php echo json_encode($row); ?>)' class="bg-amber-50 text-amber-700 hover:bg-amber-100 px-2.5 py-1.5 rounded-lg font-medium transition inline-block cursor-pointer">
+                                                ✏️ Edit
+                                            </button>
+                                        </td>
+                                    </tr>
+                                <?php endwhile; ?>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Card Stack Mobile -->
+                    <div class="md:hidden space-y-4">
+                        <?php 
+                        $riwayat_laporan->data_seek(0);
+                        while ($row = $riwayat_laporan->fetch_assoc()): 
+                            $total_pesan_koordinator_sekarang = 0;
+                            if (!empty($row['masukan_koordinator'])) {
+                                preg_match_all('/\[(.*?) - \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\]:/i', $row['masukan_koordinator'], $matches);
+                                if (!empty($matches[1])) {
+                                    foreach ($matches[1] as $sender) {
+                                        if (stripos(trim($sender), 'peserta') === false) {
+                                            $total_pesan_koordinator_sekarang++;
+                                        }
+                                    }
+                                }
+                            }
+                            $last_read_count = intval($row['last_read_count'] ?? 0);
+                            $jumlah_pesan_baru = $total_pesan_koordinator_sekarang - $last_read_count;
+                            if ($jumlah_pesan_baru < 0) {
+                                $jumlah_pesan_baru = 0;
+                            }
+                        ?>
+                            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 shadow-xs text-xs">
+                                <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+                                    <span class="font-bold text-slate-900">📅 <?php echo htmlspecialchars($row['tanggal_laporan']); ?></span>
+                                    <span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md font-semibold text-[10px]">
+                                        <?php echo htmlspecialchars($row['kategori_tugas']); ?>
+                                    </span>
+                                </div>
+                                <div>
+                                    <p class="font-semibold text-slate-400 uppercase text-[10px]">Deskripsi Kegiatan:</p>
+                                    <p class="text-slate-700 mt-0.5"><?php echo nl2br(htmlspecialchars($row['deskripsi_kegiatan'])); ?></p>
+                                </div>
+                                <div>
+                                    <p class="font-semibold text-slate-400 uppercase text-[10px]">Kendala:</p>
+                                    <p class="text-slate-600 mt-0.5"><?php echo !empty($row['kendala']) ? nl2br(htmlspecialchars($row['kendala'])) : '<span class="italic text-slate-400">Tidak ada kendala</span>'; ?></p>
+                                </div>
+                                <div class="flex justify-between items-center pt-2 border-t border-slate-200">
+                                    <div class="space-y-0.5">
+                                        <?php if (!empty($row['foto_bukti'])): ?>
+                                            <div><a href="assets/uploads/laporan/<?php echo htmlspecialchars($row['foto_bukti']); ?>" target="_blank" class="text-emerald-600 font-semibold hover:underline text-[11px]">🖼️ Lihat Foto</a></div>
                                         <?php else: ?>
-                                            <div class="text-[11px] text-slate-400 italic">📍 Tanpa Koordinat</div>
+                                            <div class="text-[11px] text-slate-400 italic">Tanpa Foto</div>
                                         <?php endif; ?>
-                                    </td>
-                                    <td class="p-3 whitespace-nowrap text-center space-x-1">
-                                        <button type="button" onclick='bukaDetailModal(<?php echo json_encode($row); ?>)' class="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-2.5 py-1.5 rounded-lg font-medium transition inline-flex items-center gap-1 cursor-pointer">
-                                            👁️ Detail
+                                    </div>
+                                    <div class="flex gap-1.5">
+                                        <button type="button" onclick='bukaDetailModal(<?php echo json_encode($row); ?>, this)' class="relative bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-lg font-semibold text-[11px] inline-flex items-center gap-1">
+                                            💬 Pesan
+                                            <?php if ($jumlah_pesan_baru > 0): ?>
+                                                <span class="absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[9px] px-1.5 py-0.5 rounded-full font-extrabold animate-pulse"><?php echo $jumlah_pesan_baru; ?></span>
+                                            <?php endif; ?>
                                         </button>
-                                        <button type="button" onclick='openModalEdit(<?php echo json_encode($row); ?>)' class="bg-amber-50 text-amber-700 hover:bg-amber-100 px-2.5 py-1.5 rounded-lg font-medium transition inline-block cursor-pointer">
+                                        <button type="button" onclick='openModalEdit(<?php echo json_encode($row); ?>)' class="bg-amber-50 text-amber-700 px-3 py-1.5 rounded-lg font-semibold text-[11px]">
                                             ✏️ Edit
                                         </button>
-                                    </td>
-                                </tr>
-                            <?php endwhile; ?>
-                        <?php else: ?>
-                            <tr>
-                                <td colspan="6" class="p-6 text-center text-slate-400 italic">Belum ada laporan harian yang dikirimkan.</td>
-                            </tr>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
+                                    </div>
+                                </div>
+                            </div>
+                        <?php endwhile; ?>
+                    </div>
+
+                <?php else: ?>
+                    <div class="p-8 text-center text-slate-400 italic text-xs">Belum ada laporan harian yang dikirimkan.</div>
+                <?php endif; ?>
             </div>
         </div>
     </div>
@@ -289,14 +471,7 @@ if ($pekerja_id) {
         <form action="laporan-harian.php" method="POST" enctype="multipart/form-data" class="p-6 overflow-y-auto space-y-4 text-xs text-slate-700 flex-grow">
             <input type="hidden" name="laporan_id" id="modalLaporanId">
             <input type="hidden" name="captured_image" id="capturedImageInput">
-
-            <!-- Balasan Koordinator (Tampil hanya dalam Mode Edit sebagai Informasi Baca Saja) -->
-            <div id="modalEditBalasanContainer" class="hidden bg-indigo-50 border border-indigo-200 text-indigo-900 p-3 rounded-2xl space-y-1">
-                <div class="font-bold flex items-center gap-1">
-                    <span>💬 Balasan / Catatan dari Koordinator (<span id="modalEditNamaKoor">-</span>):</span>
-                </div>
-                <p id="modalEditTeksBalasan" class="italic text-indigo-800 mt-1">-</p>
-            </div>
+            <input type="hidden" name="kategori_tugas" value="<?php echo htmlspecialchars($spesialisasi_pekerja); ?>">
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -305,9 +480,7 @@ if ($pekerja_id) {
                 </div>
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Kategori Tugas (Spesialisasi) *</label>
-                    <!-- Input Kategori Tugas dikunci (Readonly / Disabled) menggunakan data spesialisasi dari tabel pekerja -->
                     <input type="text" id="modalKategoriDisplay" value="<?php echo htmlspecialchars($spesialisasi_pekerja); ?>" disabled class="w-full bg-slate-100 text-slate-600 border border-slate-300 rounded-xl px-3 py-2.5 font-medium cursor-not-allowed">
-                    <input type="hidden" name="kategori_tugas" value="<?php echo htmlspecialchars($spesialisasi_pekerja); ?>">
                 </div>
             </div>
 
@@ -350,7 +523,7 @@ if ($pekerja_id) {
                         📁 Pilih File
                         <input type="file" id="fotoBuktiInput" name="foto_bukti" accept="image/*" class="hidden">
                     </label>
-                    <button type="button" onclick="openCameraModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-3 py-2 rounded-xl">
+                    <button type="button" onclick="openCameraModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-3 py-2 rounded-xl cursor-pointer">
                         📸 Kamera
                     </button>
                 </div>
@@ -365,60 +538,53 @@ if ($pekerja_id) {
     </div>
 </div>
 
-<!-- MODAL DETAIL & MAPS GOOGLE -->
+<!-- MODAL RIWAYAT PESAN (CHAT BUBBLE DENGAN GAMBAR DI DALAMNYA) -->
 <div id="detailModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onclick="event.stopPropagation()">
         <div class="bg-indigo-600 px-6 py-4 flex justify-between items-center text-white shrink-0">
-            <h3 class="font-bold text-base">Detail Laporan & Balasan Koordinator</h3>
+            <h3 class="font-bold text-base">Riwayat Pesan / Diskusi</h3>
             <button onclick="tutupDetailModal()" class="text-white text-xl font-bold cursor-pointer">&times;</button>
         </div>
         <div class="p-6 overflow-y-auto space-y-4 text-xs text-slate-700 flex-grow">
-            <div class="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                <div>
-                    <p class="font-semibold text-slate-400 uppercase">Tanggal</p>
-                    <p id="modalDetailTanggal" class="font-medium text-slate-900 mt-0.5 text-sm">-</p>
-                </div>
-                <div>
-                    <p class="font-semibold text-slate-400 uppercase">Kategori Tugas</p>
-                    <p id="modalDetailKategori" class="font-medium text-emerald-600 mt-0.5 text-sm">-</p>
-                </div>
-            </div>
+            <!-- Menyimpan ID Laporan untuk Proses Balas AJAX -->
+            <input type="hidden" id="detailLaporanId">
 
+            <!-- Riwayat Pesan / Balasan (Model Chat Bubble WA dengan Gambar di Dalamnya) -->
             <div>
-                <p class="font-semibold text-slate-400 uppercase tracking-wider mb-1">Deskripsi Kegiatan</p>
-                <div id="modalDetailDeskripsi" class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-slate-800 whitespace-pre-line">-</div>
-            </div>
-
-            <div>
-                <p class="font-semibold text-slate-400 uppercase tracking-wider mb-1">Kendala / Catatan</p>
-                <div id="modalDetailKendala" class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-slate-800 whitespace-pre-line">-</div>
-            </div>
-
-            <!-- Balasan Koordinator di Modal Detail -->
-            <div id="modalDetailBalasanWrapper" class="hidden">
-                <p class="font-semibold text-slate-400 uppercase tracking-wider mb-1">Balasan / Masukan Koordinator</p>
-                <div class="bg-indigo-50 p-3 rounded-xl border border-indigo-200 text-indigo-900 space-y-1">
-                    <p class="font-bold text-xs" id="modalDetailNamaKoor">-</p>
-                    <p id="modalDetailMasukan" class="italic whitespace-pre-line">-</p>
+                <div id="modalDetailRiwayatMasukan" class="bg-slate-100 p-4 rounded-2xl border border-slate-200 max-h-80 overflow-y-auto space-y-3">
+                    <p class="italic text-slate-400 text-center py-2" id="modalDetailMasukan">Belum ada balasan.</p>
                 </div>
             </div>
 
-            <div>
-                <p class="font-semibold text-slate-400 uppercase tracking-wider mb-1">Titik Lokasi (Google Maps)</p>
-                <div id="mapContainer" class="w-full h-48 rounded-2xl overflow-hidden border border-slate-300 shadow-inner bg-slate-100 flex items-center justify-center">
-                    <iframe id="googleMapFrame" class="w-full h-full border-0 hidden" loading="lazy" allowfullscreen></iframe>
-                    <p id="noMapText" class="text-slate-400 italic text-xs hidden">Koordinat lokasi tidak disertakan pada laporan ini.</p>
+            <!-- Form Balasan Pesan dari Peserta (Dilengkapi Tombol Kamera / File Gambar) -->
+            <div class="pt-2 border-t border-slate-200 space-y-2 bg-indigo-50/50 p-3 rounded-2xl border border-indigo-100">
+                <label class="block font-semibold text-indigo-900">Balas Pesan / Kirim Gambar ke Koordinator:</label>
+                <input type="text" id="inputBalasanPeserta" placeholder="Tulis balasan atau pertanyaan..." class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-indigo-500">
+                
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1">
+                    <div>
+                        <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Lampirkan Gambar (Galeri / Kamera):</label>
+                        <input type="file" id="inputGambarBalasanPeserta" accept="image/*" capture="environment" class="w-full text-[10px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-sky-600 file:text-white cursor-pointer">
+                    </div>
+                    <button type="button" onclick="kirimBalasanPeserta()" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2 rounded-xl transition cursor-pointer text-xs">
+                        Kirim 💬
+                    </button>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- MODAL KAMERA LANGSUNG -->
+<!-- MODAL KAMERA -->
 <div id="cameraModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden flex flex-col p-6 text-center">
-        <h3 class="font-bold text-slate-900 text-base mb-2">📸 Ambil Foto Kamera</h3>
-        <p class="text-xs text-slate-500 mb-4">Pastikan posisi wajah/kegiatan Anda terlihat jelas di dalam kotak.</p>
+        <div class="flex justify-between items-center mb-2">
+            <h3 class="font-bold text-slate-900 text-base">📸 Ambil Foto Kamera</h3>
+            <button type="button" onclick="switchCamera()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer">
+                <span>🔄 Putar Kamera</span>
+            </button>
+        </div>
+        <p class="text-xs text-slate-500 mb-4">Pastikan posisi objek / wajah Anda terlihat jelas di dalam kotak.</p>
         
         <div class="relative w-full h-64 bg-slate-900 rounded-2xl overflow-hidden mb-4 shadow-inner">
             <video id="cameraStream" autoplay playsinline class="w-full h-full object-cover"></video>
@@ -447,10 +613,6 @@ if ($pekerja_id) {
     const longitudeInput = document.getElementById('longitude');
     const lokasiStatus = document.getElementById('lokasiStatus');
 
-    const modalEditBalasanContainer = document.getElementById('modalEditBalasanContainer');
-    const modalEditNamaKoor = document.getElementById('modalEditNamaKoor');
-    const modalEditTeksBalasan = document.getElementById('modalEditTeksBalasan');
-
     const fotoBuktiInput = document.getElementById('fotoBuktiInput');
     const previewContainer = document.getElementById('previewContainer');
     const imagePreview = document.getElementById('imagePreview');
@@ -466,8 +628,6 @@ if ($pekerja_id) {
         longitudeInput.value = "";
         lokasiStatus.textContent = "";
         clearPreview();
-        
-        modalEditBalasanContainer.classList.add('hidden');
         formModal.classList.remove('hidden');
     }
 
@@ -480,14 +640,6 @@ if ($pekerja_id) {
         latitudeInput.value = data.latitude || "";
         longitudeInput.value = data.longitude || "";
         lokasiStatus.textContent = "";
-
-        if (data.masukan_koordinator) {
-            modalEditNamaKoor.textContent = data.nama_admin_koordinator || 'Koordinator';
-            modalEditTeksBalasan.textContent = data.masukan_koordinator;
-            modalEditBalasanContainer.classList.remove('hidden');
-        } else {
-            modalEditBalasanContainer.classList.add('hidden');
-        }
 
         if (data.foto_bukti) {
             imagePreview.src = "assets/uploads/laporan/" + data.foto_bukti;
@@ -507,6 +659,7 @@ if ($pekerja_id) {
     const cameraStream = document.getElementById('cameraStream');
     const cameraCanvas = document.getElementById('cameraCanvas');
     let mediaStream = null;
+    let currentFacingMode = 'environment';
 
     if (fotoBuktiInput) {
         fotoBuktiInput.addEventListener('change', function(event) {
@@ -525,16 +678,28 @@ if ($pekerja_id) {
 
     async function openCameraModal() {
         cameraModal.classList.remove('hidden');
+        await startCamera(currentFacingMode);
+    }
+
+    async function startCamera(facingMode) {
+        if (mediaStream) {
+            mediaStream.getTracks().forEach(track => track.stop());
+        }
         try {
             mediaStream = await navigator.mediaDevices.getUserMedia({ 
-                video: { facingMode: 'environment' }, 
+                video: { facingMode: facingMode }, 
                 audio: false 
             });
             cameraStream.srcObject = mediaStream;
         } catch (err) {
-            alert("Tidak dapat mengakses kamera.");
+            alert("Tidak dapat mengakses kamera perangkat Anda.");
             closeCameraModal();
         }
+    }
+
+    async function switchCamera() {
+        currentFacingMode = (currentFacingMode === 'environment') ? 'user' : 'environment';
+        await startCamera(currentFacingMode);
     }
 
     function closeCameraModal() {
@@ -590,46 +755,199 @@ if ($pekerja_id) {
     }
 
     const detailModal = document.getElementById('detailModal');
-    const modalDetailTanggal = document.getElementById('modalDetailTanggal');
-    const modalDetailKategori = document.getElementById('modalDetailKategori');
-    const modalDetailDeskripsi = document.getElementById('modalDetailDeskripsi');
-    const modalDetailKendala = document.getElementById('modalDetailKendala');
-    const modalDetailBalasanWrapper = document.getElementById('modalDetailBalasanWrapper');
-    const modalDetailNamaKoor = document.getElementById('modalDetailNamaKoor');
-    const modalDetailMasukan = document.getElementById('modalDetailMasukan');
-    const googleMapFrame = document.getElementById('googleMapFrame');
-    const noMapText = document.getElementById('noMapText');
+    const detailLaporanId = document.getElementById('detailLaporanId');
+    const modalDetailRiwayatMasukan = document.getElementById('modalDetailRiwayatMasukan');
+    const inputBalasanPeserta = document.getElementById('inputBalasanPeserta');
+    const inputGambarBalasanPeserta = document.getElementById('inputGambarBalasanPeserta');
 
-    function bukaDetailModal(data) {
-        modalDetailTanggal.textContent = data.tanggal_laporan || '-';
-        modalDetailKategori.textContent = data.kategori_tugas || '-';
-        modalDetailDeskripsi.textContent = data.deskripsi_kegiatan || '-';
-        modalDetailKendala.textContent = data.kendala ? data.kendala : 'Tidak ada kendala.';
+    // Fungsi render chat dengan dukungan otomatis pembacaan tag [img:filename] di dalam gelembung chat
+    function renderChatRiwayat(rawText) {
+        const container = modalDetailRiwayatMasukan;
+        container.innerHTML = '';
 
-        if (data.masukan_koordinator) {
-            modalDetailNamaKoor.textContent = `💬 Oleh: ${data.nama_admin_koordinator || 'Koordinator'}`;
-            modalDetailMasukan.textContent = data.masukan_koordinator;
-            modalDetailBalasanWrapper.classList.remove('hidden');
-        } else {
-            modalDetailBalasanWrapper.classList.add('hidden');
+        if (!rawText || rawText.trim() === '') {
+            container.innerHTML = '<p class="italic text-slate-400 text-center py-2">Belum ada balasan.</p>';
+            return;
         }
 
-        if (data.latitude && data.longitude) {
-            googleMapFrame.src = `https://maps.google.com/maps?q=${data.latitude},${data.longitude}&z=15&output=embed`;
-            googleMapFrame.classList.remove('hidden');
-            noMapText.classList.add('hidden');
-        } else {
-            googleMapFrame.src = '';
-            googleMapFrame.classList.add('hidden');
-            noMapText.classList.remove('hidden');
-        }
+        const parts = rawText.split(/\n(?=\[.*? - \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\]:)/g);
+
+        parts.forEach(part => {
+            if (!part.trim()) return;
+
+            const match = part.match(/\[(.*?) - (.*?)\]:\n([\s\S]*)/);
+            if (match) {
+                const senderInfo = match[1].trim(); 
+                const timestamp = match[2].trim();  
+                let messageContent = match[3].trim();    
+
+                const isPeserta = senderInfo.toLowerCase().includes('peserta');
+
+                const bubbleWrapper = document.createElement('div');
+                bubbleWrapper.className = `flex flex-col ${isPeserta ? 'items-end' : 'items-start'} mb-2`;
+
+                const infoLabel = document.createElement('span');
+                infoLabel.className = 'text-[10px] text-slate-400 mb-0.5 px-1';
+                infoLabel.textContent = `${senderInfo} • ${timestamp}`;
+
+                const bubble = document.createElement('div');
+                bubble.className = `max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs whitespace-pre-line leading-relaxed shadow-xs ${
+                    isPeserta 
+                        ? 'bg-indigo-600 text-white rounded-br-xs' 
+                        : 'bg-white border border-slate-200 text-slate-800 rounded-bl-xs'
+                }`;
+
+                // Cek apakah ada lampiran gambar di dalam teks chat
+                const imgMatch = messageContent.match(/\[img:(.*?)\]/);
+                if (imgMatch) {
+                    const imgFilename = imgMatch[1];
+                    const cleanText = messageContent.replace(/\[img:.*?\]/g, '').trim();
+
+                    if (cleanText) {
+                        const textNode = document.createElement('p');
+                        textNode.textContent = cleanText;
+                        bubble.appendChild(textNode);
+                    }
+
+                    const imgAnchor = document.createElement('a');
+                    imgAnchor.href = `assets/uploads/laporan/${imgFilename}`;
+                    imgAnchor.target = '_blank';
+                    imgAnchor.className = 'block mt-2 rounded-xl overflow-hidden border border-white/20 max-w-[200px] shadow-xs';
+
+                    const imgEl = document.createElement('img');
+                    imgEl.src = `assets/uploads/laporan/${imgFilename}`;
+                    imgEl.className = 'w-full h-auto object-cover hover:scale-105 transition';
+
+                    imgAnchor.appendChild(imgEl);
+                    bubble.appendChild(imgAnchor);
+                } else {
+                    bubble.textContent = messageContent;
+                }
+
+                bubbleWrapper.appendChild(infoLabel);
+                bubbleWrapper.appendChild(bubble);
+                container.appendChild(bubbleWrapper);
+            } else {
+                const p = document.createElement('p');
+                p.className = 'text-slate-600 bg-white p-2.5 rounded-xl border border-slate-200 text-xs';
+                p.textContent = part;
+                container.appendChild(p);
+            }
+        });
+
+        container.scrollTop = container.scrollHeight;
+    }
+
+    function bukaDetailModal(data, btnElement) {
+        detailLaporanId.value = data.id;
+
+        renderChatRiwayat(data.masukan_koordinator);
+
+        fetch(`laporan-harian.php?mark_read=${data.id}`)
+            .then(() => {
+                if (btnElement) {
+                    const badge = btnElement.querySelector('span');
+                    if (badge) badge.remove();
+                }
+            });
 
         detailModal.classList.remove('hidden');
     }
 
+    function kirimBalasanPeserta() {
+        const laporanId = detailLaporanId.value;
+        const isiPesan = inputBalasanPeserta.value.trim();
+        const fileGambar = inputGambarBalasanPeserta.files[0];
+
+        if (!laporanId) {
+            alert("ID Laporan tidak ditemukan!");
+            return;
+        }
+
+        if (!isiPesan && !fileGambar) {
+            alert("Tuliskan pesan balasan atau pilih/jepret gambar terlebih dahulu!");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('kirim_pesan_peserta', '1');
+        formData.append('laporan_id', laporanId);
+        formData.append('isi_pesan', isiPesan);
+        if (fileGambar) {
+            formData.append('gambar_balasan', fileGambar);
+        }
+
+        fetch('laporan-harian.php', {
+            method: 'POST',
+            body: formData
+        })
+        .then(res => res.json())
+        .then(response => {
+            if (response.status === 'success') {
+                const timestamp = new Date().toLocaleDateString('id-ID') + ' ' + new Date().toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'});
+                
+                const container = modalDetailRiwayatMasukan;
+                if (container.querySelector('.italic')) {
+                    container.innerHTML = '';
+                }
+
+                const bubbleWrapper = document.createElement('div');
+                bubbleWrapper.className = 'flex flex-col items-end mb-2';
+
+                const infoLabel = document.createElement('span');
+                infoLabel.className = 'text-[10px] text-slate-400 mb-0.5 px-1';
+                infoLabel.textContent = `Peserta • ${timestamp}`;
+
+                const bubble = document.createElement('div');
+                bubble.className = 'max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs whitespace-pre-line leading-relaxed shadow-xs bg-indigo-600 text-white rounded-br-xs';
+                
+                if (isiPesan) {
+                    const p = document.createElement('p');
+                    p.textContent = isiPesan;
+                    bubble.appendChild(p);
+                }
+
+                if (fileGambar) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        const imgAnchor = document.createElement('a');
+                        imgAnchor.href = e.target.result;
+                        imgAnchor.target = '_blank';
+                        imgAnchor.className = 'block mt-2 rounded-xl overflow-hidden border border-white/20 max-w-[200px] shadow-xs';
+
+                        const imgEl = document.createElement('img');
+                        imgEl.src = e.target.result;
+                        imgEl.className = 'w-full h-auto object-cover';
+
+                        imgAnchor.appendChild(imgEl);
+                        bubble.appendChild(imgAnchor);
+                        container.scrollTop = container.scrollHeight;
+                    }
+                    reader.readAsDataURL(fileGambar);
+                } else {
+                    bubble.textContent = isiPesan;
+                }
+
+                bubbleWrapper.appendChild(infoLabel);
+                bubbleWrapper.appendChild(bubble);
+                container.appendChild(bubbleWrapper);
+                container.scrollTop = container.scrollHeight;
+
+                inputBalasanPeserta.value = '';
+                inputGambarBalasanPeserta.value = '';
+            } else {
+                alert("Gagal mengirim pesan: " + (response.message || 'Kesalahan server.'));
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            alert("Terjadi kesalahan koneksi saat mengirim balasan.");
+        });
+    }
+
     function tutupDetailModal() {
-        googleMapFrame.src = '';
         detailModal.classList.add('hidden');
+        location.reload();
     }
 
     setTimeout(() => {
@@ -644,6 +962,32 @@ if ($pekerja_id) {
             window.history.replaceState({path: cleanUrl}, '', cleanUrl);
         }
     }, 3000);
+
+    function cekPembaruanPeserta() {
+        const detailModal = document.getElementById('detailModal');
+        if (!detailModal.classList.contains('hidden')) {
+            return; 
+        }
+
+        fetch('laporan-harian.php')
+            .then(response => response.text())
+            .then(html => {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                
+                const newTableContent = doc.querySelector('.space-y-4');
+                const currentContent = document.querySelector('.space-y-4');
+                
+                if (newTableContent && currentContent) {
+                    if (newTableContent.innerHTML.trim() !== currentContent.innerHTML.trim()) {
+                        currentContent.innerHTML = newTableContent.innerHTML;
+                    }
+                }
+            })
+            .catch(err => console.error("Gagal memeriksa pembaruan:", err));
+    }
+
+    setInterval(cekPembaruanPeserta, 5000);
 </script>
 
 <?php include 'footer.php'; ?>

@@ -19,7 +19,18 @@ if (isset($_GET['ajax_search'])) {
     require_once '../config.php';
 
     $keyword = "%" . trim($_GET['ajax_search']) . "%";
-    $stmt = $conn->prepare("SELECT * FROM pelanggan WHERE nama_pelanggan LIKE ? OR telepon LIKE ? OR layanan_dipilih LIKE ? ORDER BY id DESC");
+    
+    // Query dengan LEFT JOIN ke tabel booking dan pekerja
+    $stmt = $conn->prepare("SELECT p.*, 
+                                   b.tanggal_mulai AS booking_mulai, 
+                                   b.tanggal_selesai AS booking_selesai, 
+                                   b.status_booking,
+                                   pk.nama_lengkap AS nama_pekerja 
+                            FROM pelanggan p 
+                            LEFT JOIN booking b ON p.id = b.pelanggan_id AND (b.status_booking = 'Sedang Berjalan' OR b.status_booking = 'Dikonfirmasi')
+                            LEFT JOIN pekerja pk ON b.pekerja_id = pk.id
+                            WHERE p.nama_pelanggan LIKE ? OR p.telepon LIKE ? OR p.layanan_dipilih LIKE ? 
+                            ORDER BY p.id DESC");
     $stmt->bind_param("sss", $keyword, $keyword, $keyword);
     $stmt->execute();
     $result = $stmt->get_result();
@@ -27,7 +38,20 @@ if (isset($_GET['ajax_search'])) {
     if ($result->num_rows > 0) {
         $no = 1;
         while ($row = $result->fetch_assoc()) {
-            $badge_status = ($row['status'] == 'Aktif') ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600';
+            $has_booking = !empty($row['booking_mulai']);
+            $status_tampil = $has_booking ? 'Aktif' : 'Selesai';
+            $badge_status = ($status_tampil == 'Aktif') ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600';
+            
+            $tgl_mulai = $has_booking ? $row['booking_mulai'] : $row['tanggal_mulai'];
+            $tgl_selesai = $has_booking ? $row['booking_selesai'] : $row['tanggal_selesai'];
+
+            $row['status'] = $status_tampil;
+            $row['tanggal_mulai'] = $tgl_mulai;
+            $row['tanggal_selesai'] = $tgl_selesai;
+
+            // Pangkas alamat agar rapi (maksimal 30 karakter)
+            $alamat_full = $row['alamat'];
+            $alamat_pendek = (mb_strlen($alamat_full) > 30) ? mb_substr($alamat_full, 0, 30) . '...' : $alamat_full;
             
             echo '<tr class="hover:bg-slate-50/50 transition">';
             echo '<td class="p-4 font-medium text-slate-500">' . $no++ . '</td>';
@@ -36,19 +60,22 @@ if (isset($_GET['ajax_search'])) {
             echo '<span class="text-xs text-slate-500">📞 ' . htmlspecialchars($row['telepon']) . '</span>';
             echo '</td>';
             echo '<td class="p-4 text-xs font-semibold text-indigo-600">' . htmlspecialchars($row['layanan_dipilih']) . '</td>';
-            echo '<td class="p-4 text-xs text-slate-600 max-w-xs">';
-            echo htmlspecialchars($row['alamat']);
+            echo '<td class="p-4 text-xs text-slate-600 max-w-xs" title="' . htmlspecialchars($alamat_full) . '">';
+            echo htmlspecialchars($alamat_pendek);
             if (!empty($row['koordinat'])) {
                 echo '<br><span class="text-[10px] text-indigo-500 font-mono">📍 ' . htmlspecialchars($row['koordinat']) . '</span>';
             }
             echo '</td>';
             echo '<td class="p-4 text-xs text-slate-500 whitespace-nowrap">';
-            echo 'Mulai: ' . date('d M Y', strtotime($row['tanggal_mulai'])) . '<br>';
-            if (!empty($row['tanggal_selesai'])) {
-                echo 'Selesai: ' . date('d M Y', strtotime($row['tanggal_selesai']));
+            echo 'Mulai: ' . (!empty($tgl_mulai) ? date('d M Y', strtotime($tgl_mulai)) : '-') . '<br>';
+            if (!empty($tgl_selesai)) {
+                echo 'Selesai: ' . date('d M Y', strtotime($tgl_selesai));
             }
             echo '</td>';
-            echo '<td class="p-4 whitespace-nowrap"><span class="' . $badge_status . ' px-2.5 py-1 rounded-full text-xs font-bold">' . htmlspecialchars($row['status']) . '</span></td>';
+            echo '<td class="p-4 text-xs text-slate-700">';
+            echo '<span class="block font-semibold text-emerald-700">👤 ' . (!empty($row['nama_pekerja']) ? htmlspecialchars($row['nama_pekerja']) : '<span class="text-slate-400 italic">Belum Ada</span>') . '</span>';
+            echo '</td>';
+            echo '<td class="p-4 whitespace-nowrap"><span class="' . $badge_status . ' px-2.5 py-1 rounded-full text-xs font-bold">' . htmlspecialchars($status_tampil) . '</span></td>';
             
             echo '<td class="p-4 text-center space-x-1 whitespace-nowrap">';
             echo '<button onclick=\'openDetailModal(' . json_encode($row) . ')\' class="inline-block bg-emerald-50 hover:bg-emerald-100 text-emerald-600 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer">👁️ Detail</button>';
@@ -61,7 +88,7 @@ if (isset($_GET['ajax_search'])) {
             echo '</tr>';
         }
     } else {
-        echo '<tr><td colspan="7" class="p-12 text-center text-slate-400 font-medium">Tidak ada data pelanggan yang ditemukan.</td></tr>';
+        echo '<tr><td colspan="8" class="p-12 text-center text-slate-400 font-medium">Tidak ada data pelanggan yang ditemukan.</td></tr>';
     }
     exit;
 }
@@ -172,8 +199,17 @@ if (isset($_GET['hapus'])) {
 
 require_once 'header.php';
 
-// Ambil data awal pelanggan
-$result_pelanggan = $conn->query("SELECT * FROM pelanggan ORDER BY id DESC");
+// Ambil data awal pelanggan dengan LEFT JOIN ke tabel booking dan pekerja
+$query_pelanggan = "SELECT p.*, 
+                           b.tanggal_mulai AS booking_mulai, 
+                           b.tanggal_selesai AS booking_selesai, 
+                           b.status_booking,
+                           pk.nama_lengkap AS nama_pekerja 
+                    FROM pelanggan p 
+                    LEFT JOIN booking b ON p.id = b.pelanggan_id AND (b.status_booking = 'Sedang Berjalan' OR b.status_booking = 'Dikonfirmasi')
+                    LEFT JOIN pekerja pk ON b.pekerja_id = pk.id
+                    ORDER BY p.id DESC";
+$result_pelanggan = $conn->query($query_pelanggan);
 ?>
 
 <!-- Panggil CSS & JS Leaflet untuk Peta Interaktif -->
@@ -211,7 +247,7 @@ $result_pelanggan = $conn->query("SELECT * FROM pelanggan ORDER BY id DESC");
         <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mb-6">
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Cari Pelanggan (Nama / No Telepon / Layanan / Alamat)</label>
-                <input type="text" id="searchKeyword" onkeyup="filterPelanggan()" placeholder="Ketik nama, telepon, layanan, atau alamat..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <input type="text" id="searchKeyword" placeholder="Ketik nama, telepon, layanan, atau alamat..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
             </div>
         </div>
 
@@ -226,6 +262,7 @@ $result_pelanggan = $conn->query("SELECT * FROM pelanggan ORDER BY id DESC");
                             <th class="p-4 font-semibold">Layanan Dipilih</th>
                             <th class="p-4 font-semibold">Alamat Lengkap</th>
                             <th class="p-4 font-semibold">Periode Layanan</th>
+                            <th class="p-4 font-semibold">Pekerja Ditugaskan</th>
                             <th class="p-4 font-semibold">Status</th>
                             <th class="p-4 font-semibold text-center">Aksi</th>
                         </tr>
@@ -233,32 +270,49 @@ $result_pelanggan = $conn->query("SELECT * FROM pelanggan ORDER BY id DESC");
                     <tbody id="tableBody" class="divide-y divide-slate-100 text-sm">
                         <?php if ($result_pelanggan && $result_pelanggan->num_rows > 0): ?>
                             <?php $no = 1; while ($row = $result_pelanggan->fetch_assoc()): ?>
-                                <!-- Tambahkan kelas search-item dan data-search -->
                                 <?php 
-                                    $searchString = strtolower($row['nama_pelanggan'] . ' ' . $row['telepon'] . ' ' . $row['layanan_dipilih'] . ' ' . $row['alamat']);
+                                    // Logika status & periode otomatis berdasarkan tabel booking
+                                    $has_booking = !empty($row['booking_mulai']);
+                                    $status_tampil = $has_booking ? 'Aktif' : 'Selesai';
+                                    $badge_status = ($status_tampil == 'Aktif') ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600';
+                                    
+                                    $tgl_mulai = $has_booking ? $row['booking_mulai'] : $row['tanggal_mulai'];
+                                    $tgl_selesai = $has_booking ? $row['booking_selesai'] : $row['tanggal_selesai'];
+
+                                    // Masukkan data hasil sinkronisasi ke array row agar dikirim ke modal detail/edit secara akurat
+                                    $row['status'] = $status_tampil;
+                                    $row['tanggal_mulai'] = $tgl_mulai;
+                                    $row['tanggal_selesai'] = $tgl_selesai;
+
+                                    // Pangkas alamat agar rapi (maksimal 30 karakter)
+                                    $alamat_full = $row['alamat'];
+                                    $alamat_pendek = (mb_strlen($alamat_full) > 30) ? mb_substr($alamat_full, 0, 30) . '...' : $alamat_full;
                                 ?>
-                                <tr class="search-item hover:bg-slate-50/50 transition" data-search="<?= htmlspecialchars($searchString); ?>">
+                                <tr class="hover:bg-slate-50/50 transition">
                                     <td class="p-4 font-medium text-slate-500"><?= $no++; ?></td>
                                     <td class="p-4">
                                         <span class="font-bold block text-slate-900"><?= htmlspecialchars($row['nama_pelanggan']); ?></span>
                                         <span class="text-xs text-slate-500">📞 <?= htmlspecialchars($row['telepon']); ?></span>
                                     </td>
                                     <td class="p-4 text-xs font-semibold text-indigo-600"><?= htmlspecialchars($row['layanan_dipilih']); ?></td>
-                                    <td class="p-4 text-xs text-slate-600 max-w-xs">
-                                        <?= htmlspecialchars($row['alamat']); ?>
+                                    <td class="p-4 text-xs text-slate-600 max-w-xs" title="<?= htmlspecialchars($alamat_full); ?>">
+                                        <?= htmlspecialchars($alamat_pendek); ?>
                                         <?php if (!empty($row['koordinat'])): ?>
                                             <br><span class="text-[10px] text-indigo-500 font-mono">📍 <?= htmlspecialchars($row['koordinat']); ?></span>
                                         <?php endif; ?>
                                     </td>
                                     <td class="p-4 text-xs text-slate-500 whitespace-nowrap">
-                                        Mulai: <?= date('d M Y', strtotime($row['tanggal_mulai'])); ?><br>
-                                        <?php if (!empty($row['tanggal_selesai'])): ?>
-                                            Selesai: <?= date('d M Y', strtotime($row['tanggal_selesai'])); ?>
+                                        Mulai: <?= !empty($tgl_mulai) ? date('d M Y', strtotime($tgl_mulai)) : '-'; ?><br>
+                                        <?php if (!empty($tgl_selesai)): ?>
+                                            Selesai: <?= date('d M Y', strtotime($tgl_selesai)); ?>
                                         <?php endif; ?>
                                     </td>
+                                    <td class="p-4 text-xs text-slate-700 whitespace-nowrap">
+                                        <span class="font-semibold text-emerald-700">👤 <?= !empty($row['nama_pekerja']) ? htmlspecialchars($row['nama_pekerja']) : '<span class="text-slate-400 italic">Belum Ada</span>'; ?></span>
+                                    </td>
                                     <td class="p-4 whitespace-nowrap">
-                                        <span class="<?= ($row['status'] == 'Aktif') ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'; ?> px-2.5 py-1 rounded-full text-xs font-bold">
-                                            <?= htmlspecialchars($row['status']); ?>
+                                        <span class="<?= $badge_status; ?> px-2.5 py-1 rounded-full text-xs font-bold">
+                                            <?= htmlspecialchars($status_tampil); ?>
                                         </span>
                                     </td>
                                     <td class="p-4 text-center space-x-1 whitespace-nowrap">
@@ -272,7 +326,7 @@ $result_pelanggan = $conn->query("SELECT * FROM pelanggan ORDER BY id DESC");
                                 </tr>
                             <?php endwhile; ?>
                         <?php else: ?>
-                            <tr id="emptyRow"><td colspan="7" class="p-12 text-center text-slate-400 font-medium">Belum ada data pelanggan.</td></tr>
+                            <tr id="emptyRow"><td colspan="8" class="p-12 text-center text-slate-400 font-medium">Belum ada data pelanggan.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
@@ -313,6 +367,10 @@ $result_pelanggan = $conn->query("SELECT * FROM pelanggan ORDER BY id DESC");
                 <div>
                     <span class="text-xs text-slate-400 font-semibold uppercase block">Layanan Dipilih</span>
                     <span id="detailLayanan" class="text-indigo-600 font-semibold"></span>
+                </div>
+                <div>
+                    <span class="text-xs text-slate-400 font-semibold uppercase block">Pekerja yang Bertugas</span>
+                    <span id="detailPekerja" class="text-emerald-700 font-bold"></span>
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
@@ -458,6 +516,7 @@ $result_pelanggan = $conn->query("SELECT * FROM pelanggan ORDER BY id DESC");
         document.getElementById('detailNama').textContent = data.nama_pelanggan;
         document.getElementById('detailTelepon').textContent = data.telepon;
         document.getElementById('detailLayanan').textContent = data.layanan_dipilih;
+        document.getElementById('detailPekerja').textContent = data.nama_pekerja ? data.nama_pekerja : "Belum Ditugaskan";
         document.getElementById('detailMulai').textContent = data.tanggal_mulai;
         document.getElementById('detailSelesai').textContent = data.tanggal_selesai || '-';
         document.getElementById('detailAlamat').textContent = data.alamat;
@@ -679,7 +738,6 @@ $result_pelanggan = $conn->query("SELECT * FROM pelanggan ORDER BY id DESC");
 
     searchInput.addEventListener('input', function() {
         const query = this.value;
-        // Mengirim parameter pencarian ke file handler PHP
         fetch(`pelanggan.php?ajax_search=${encodeURIComponent(query)}`)
             .then(response => response.text())
             .then(html => {

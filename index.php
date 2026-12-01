@@ -19,7 +19,7 @@ if (isset($_GET['ajax_cari']) && $_GET['ajax_cari'] == '1') {
     }
 
     if (isset($conn) && !$conn->connect_error) {
-        // PERUBAHAN 1: Mengganti 'berkas_sk' menjadi 'sertifikat' pada query SQL
+        // Mengambil kolom sertifikat dari tabel pendaftaran
         $stmt = $conn->prepare("SELECT nama_lengkap, nik, telepon, program_pilihan, tanggal_daftar, status, sertifikat FROM pendaftaran WHERE nama_lengkap LIKE ? OR nik LIKE ?");
         if ($stmt) {
             $searchTerm = "%" . $keyword . "%";
@@ -37,7 +37,7 @@ if (isset($_GET['ajax_cari']) && $_GET['ajax_cari'] == '1') {
                         'program_pilihan' => htmlspecialchars($row['program_pilihan']),
                         'tanggal_daftar'  => htmlspecialchars($row['tanggal_daftar']),
                         'status'          => htmlspecialchars($row['status']),
-                        // PERUBAHAN 2: Mengganti key dan sumber data dari 'berkas_sk' ke 'sertifikat'
+                        // Menyertakan data file sertifikat (pastikan path direktori penyimpanan file sesuai, misal: uploads/sertifikat/)
                         'sertifikat'      => htmlspecialchars($row['sertifikat'] ?? '')
                     ];
                 }
@@ -101,14 +101,11 @@ $telepon_panitia = isset($pendaftaran['telepon_panitia']) ? $pendaftaran['telepo
 $formatted_phone = preg_replace('/^0/', '62', $telepon_panitia);
 $lokasi          = isset($pendaftaran['lokasi']) ? $pendaftaran['lokasi'] : 'Cianjur, Jawa Barat';
 $program         = isset($pendaftaran['program']) ? $pendaftaran['program'] : 'Caregiver Lansia & Early Childhood Care';
-// Pastikan variabel status dari database sudah diambil, misalnya:
-// $status_db = $row['status']; (atau variabel yang menyimpan data status dari database Anda)
 
 // 1. Tentukan apakah statusnya Aktif atau Tidak Aktif
 $is_aktif = (isset($status_db) && $status_db == 'Aktif');
 
 // 2. Definisikan variabel $status_teks agar tidak muncul warning undefined variable
-// Jika Aktif -> "Dibuka", Jika Tidak Aktif -> "Ditutup"
 $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
 ?>
 <!DOCTYPE html>
@@ -668,97 +665,213 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
     }
     </script>
 
-    <!-- ================= SECTION PROGRAM LPK ================= -->
-    <section id="lpk" class="py-20 bg-slate-50 border-y border-slate-200 overflow-hidden" data-aos="fade-up" data-aos-duration="1000">
+<!-- ================= SECTION PROGRAM LPK ================= -->
+    <section id="lpk" class="py-12 sm:py-16 bg-slate-50 border-y border-slate-200 overflow-hidden" data-aos="fade-up" data-aos-duration="1000">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+            
+            <!-- Indikator Slide & Petunjuk Geser (Hanya tampil di Mobile) -->
+            <div class="flex flex-col items-center justify-center mb-4 lg:hidden">
+                <span class="text-xs text-slate-500 bg-slate-200/80 px-3 py-1 rounded-full mb-2 inline-flex items-center gap-1">
+                    👉 Geser atau tunggu untuk melihat info lainnya
+                </span>
+                <!-- Dot Indicators -->
+                <div class="flex space-x-2" id="sliderDots">
+                    <button type="button" onclick="scrollToSlide(0)" class="w-6 h-2 rounded-full bg-indigo-600 transition-all duration-300 dot-indicator cursor-pointer" aria-label="Slide 1"></button>
+                    <button type="button" onclick="scrollToSlide(1)" class="w-2 h-2 rounded-full bg-slate-300 transition-all duration-300 dot-indicator cursor-pointer" aria-label="Slide 2"></button>
+                </div>
+            </div>
+
+            <!-- Container Slider Mobile / Grid Desktop -->
+            <div id="lpkSlider" class="flex lg:grid lg:grid-cols-2 gap-6 lg:gap-12 items-stretch overflow-x-auto lg:overflow-visible snap-x snap-mandatory scroll-smooth pb-4 lg:pb-0 scrollbar-none">
                 
-                <!-- Sisi Kiri -->
-                <div data-aos="fade-right" data-aos-duration="1000">
-                    <span class="text-indigo-600 font-semibold text-sm uppercase tracking-wider bg-indigo-100 px-3 py-1 rounded-full">Pendidikan & Pelatihan</span>
-                    <h2 class="text-2xl sm:text-3xl font-bold tracking-tight mt-3 mb-6">Program LPK Bhakti Kencana Cianjur</h2>
-                    <p class="text-slate-600 leading-relaxed mb-6">
-                        Kami mencetak tenaga kerja profesional, terampil, dan berakhlak mulia yang siap disalurkan ke dunia kerja formal maupun mandiri di bidang perawatan keluarga.
-                    </p>
-                    <div class="space-y-4 mb-8">
-                        <div class="flex items-start space-x-3">
-                            <div class="bg-indigo-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mt-1 shadow-md">✓</div>
-                            <div>
-                                <h4 class="font-bold text-slate-800">Kurikulum Berstandar Industri</h4>
-                                <p class="text-sm text-slate-600">Materi praktik langsung dan teori terpadu sesuai kebutuhan pasar kerja saat ini.</p>
-                            </div>
-                        </div>
-                        <div class="flex items-start space-x-3">
-                            <div class="bg-indigo-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mt-1 shadow-md">✓</div>
-                            <div>
-                                <h4 class="font-bold text-slate-800">Sertifikasi Resmi</h4>
-                                <p class="text-sm text-slate-600">Lulusan mendapatkan sertifikat resmi LPK yang diakui dan siap pakai.</p>
-                            </div>
-                        </div>
-                        <div class="flex items-start space-x-3">
-                            <div class="bg-indigo-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mt-1 shadow-md">✓</div>
-                            <div>
-                                <h4 class="font-bold text-slate-800">Penyaluran Kerja & Konsultasi</h4>
-                                <p class="text-sm text-slate-600">Dukungan penuh penempatan kerja serta pendampingan karier bagi peserta didik.</p>
-                            </div>
-                        </div>
-                    </div>
+                <!-- SISI KANAN (Status Pendaftaran) - Ditempatkan PERTAMA di Mobile -->
+                <div class="w-full flex-shrink-0 snap-center lg:w-auto rounded-3xl p-8 text-white shadow-xl relative overflow-hidden bg-cover bg-center flex flex-col justify-between order-1 lg:order-2" style="background-image: url('assets/img/daftar.jpg');" data-aos="fade-left" data-aos-duration="1000">
+                    <div class="absolute inset-0 bg-indigo-950/80 backdrop-blur-[2px]"></div>
 
-                    <div class="flex flex-wrap gap-4 items-center">
-                        <?php if ($is_aktif): ?>
-                            <a href="pendaftaran.php" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-8 py-3.5 rounded-xl shadow-lg transition inline-block">Daftar Program LPK Sekarang</a>
-                        <?php else: ?>
-                            <button disabled class="bg-slate-300 text-slate-500 font-medium px-8 py-3.5 rounded-xl cursor-not-allowed shadow-none inline-block">Pendaftaran Ditutup Sementara</button>
-                        <?php endif; ?>
+                    <div class="relative z-10 flex flex-col h-full justify-between">
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <h3 class="text-2xl font-bold">Status Pendaftaran</h3>
+                                <!-- Badge berubah warna otomatis -->
+                                <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide <?php echo $is_aktif ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'; ?>">
+                                    <?php echo htmlspecialchars($status_teks); ?>
+                                </span>
+                            </div>
 
-                        <button onclick="openCheckModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-6 py-3.5 rounded-xl shadow-lg transition inline-flex items-center gap-2 cursor-pointer">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                            </svg>
-                            Cek Data Peserta
-                        </button>
+                            <div class="text-indigo-300 font-semibold text-sm mb-4">
+                                📢 <?php echo htmlspecialchars($gelombang); ?>
+                            </div>
+
+                            <p class="text-indigo-200 text-sm mb-6">
+                                <?php echo $is_aktif ? 'Amankan kursi pelatihan Anda sekarang di LPK Bhakti Kencana Cianjur. Kuota kelas terbatas setiap sesinya.' : 'Mohon maaf, gelombang pendaftaran saat ini sedang ditutup. Silakan pantau informasi berkala.'; ?>
+                            </p>
+
+                            <ul class="space-y-3 text-sm text-indigo-100 mb-6">
+                                <li>📍 <strong>Lokasi:</strong> <?php echo htmlspecialchars($lokasi); ?></li>
+                                <li>🎓 <strong>Program:</strong> <?php echo htmlspecialchars($program); ?></li>
+                                <li>📞 <strong>Hotline Panitia:</strong> <?php echo htmlspecialchars($telepon_panitia); ?></li>
+                            </ul>
+                        </div>
+
+                        <!-- Tombol Aksi Utama -->
+                        <div class="space-y-2 mt-4">
+                            <div class="grid grid-cols-2 gap-2">
+                                <?php if ($is_aktif): ?>
+                                    <!-- Tombol Daftar Program -->
+                                    <a href="pendaftaran.php" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-4 py-2.5 rounded-xl shadow transition text-center text-xs sm:text-sm flex items-center justify-center">
+                                        Daftar Sekarang
+                                    </a>
+
+                                    <!-- Tombol Login Peserta -->
+                                    <a href="https://lpkpbk.my.id/login-peserta.php" class="bg-white hover:bg-gray-100 text-indigo-600 border border-white font-medium px-4 py-2.5 rounded-xl shadow transition text-center text-xs sm:text-sm flex items-center justify-center">
+                                        Sudah Punya Akun? Masuk
+                                    </a>
+                                <?php else: ?>
+                                    <button disabled class="col-span-2 bg-slate-700 text-slate-400 font-medium px-4 py-2.5 rounded-xl cursor-not-allowed text-center text-xs sm:text-sm">
+                                        Pendaftaran Ditutup Sementara
+                                    </button>
+                                <?php endif; ?>
+
+                                <!-- Tombol Cek Data Peserta -->
+                                <button onclick="openCheckModal()" class="col-span-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2.5 rounded-xl shadow transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                    </svg>
+                                    Cek Data Peserta
+                                </button>
+                            </div>
+
+                            <!-- Tombol Hubungi Panitia WhatsApp -->
+                            <?php if ($is_aktif): ?>
+                                <a href="https://wa.me/<?php echo $formatted_phone; ?>?text=Halo,%20saya%20ingin%20tanya%20jadwal%20pendaftaran%20<?php echo urlencode($gelombang); ?>%20LPK%20Bhakti%20Kencana%20Cianjur" target="_blank" class="block text-center bg-white/10 hover:bg-white/20 border border-white/30 text-white font-medium py-2.5 rounded-xl transition text-xs sm:text-sm backdrop-blur-sm w-full">
+                                    Hubungi Panitia Pendaftaran
+                                </a>
+                            <?php endif; ?>
+                        </div>
+
                     </div>
                 </div>
 
-<!-- Sisi Kanan (Informasi Gelombang Aktif dari Database) -->
-<div data-aos="fade-left" data-aos-duration="1000" class="rounded-3xl p-8 text-white shadow-xl relative overflow-hidden bg-cover bg-center" style="background-image: url('assets/img/daftar.jpg');">
-    <div class="absolute inset-0 bg-indigo-950/80 backdrop-blur-[2px]"></div>
-
-    <div class="relative z-10">
-        <div class="flex justify-between items-center mb-2">
-            <h3 class="text-2xl font-bold">Status Pendaftaran</h3>
-            <!-- Badge berubah warna dan tulisannya otomatis -->
-            <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide <?php echo $is_aktif ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'; ?>">
-                <?php echo htmlspecialchars($status_teks); ?>
-            </span>
-        </div>
-
-        <div class="text-indigo-300 font-semibold text-sm mb-4">
-            📢 <?php echo htmlspecialchars($gelombang); ?>
-        </div>
-
-        <p class="text-indigo-200 text-sm mb-6">
-            <?php echo $is_aktif ? 'Amankan kursi pelatihan Anda sekarang di LPK Bhakti Kencana Cianjur. Kuota kelas terbatas setiap sesinya.' : 'Mohon maaf, gelombang pendaftaran saat ini sedang ditutup. Silakan pantau informasi berkala.'; ?>
-        </p>
-
-        <ul class="space-y-3 text-sm text-indigo-100 mb-8">
-            <li>📍 <strong>Lokasi:</strong> <?php echo htmlspecialchars($lokasi); ?></li>
-            <li>🎓 <strong>Program:</strong> <?php echo htmlspecialchars($program); ?></li>
-            <li>📞 <strong>Hotline Panitia:</strong> <?php echo htmlspecialchars($telepon_panitia); ?></li>
-        </ul>
-
-        <?php if ($is_aktif): ?>
-            <a href="https://wa.me/<?php echo $formatted_phone; ?>?text=Halo,%20saya%20ingin%20tanya%20jadwal%20pendaftaran%20<?php echo urlencode($gelombang); ?>%20LPK%20Bhakti%20Kencana%20Cianjur" target="_blank" class="block text-center bg-white text-indigo-900 hover:bg-indigo-50 font-bold py-3 rounded-xl transition shadow-sm">Hubungi Panitia Pendaftaran</a>
-        <?php else: ?>
-            <div class="block text-center bg-slate-800 text-slate-400 font-medium py-3 rounded-xl text-sm">Pendaftaran Ditutup</div>
-        <?php endif; ?>
-    </div>
-</div>
+                <!-- SISI KIRI (Informasi Program LPK) - Ditempatkan KEDUA di Mobile -->
+                <div class="w-full flex-shrink-0 snap-center lg:w-auto bg-white lg:bg-transparent p-6 lg:p-0 rounded-3xl lg:rounded-none shadow-sm lg:shadow-none border lg:border-0 border-slate-200 flex flex-col justify-between order-2 lg:order-1" data-aos="fade-right" data-aos-duration="1000">
+                    <div>
+                        <span class="text-indigo-600 font-semibold text-sm uppercase tracking-wider bg-indigo-100 px-3 py-1 rounded-full">Pendidikan & Pelatihan</span>
+                        <h2 class="text-2xl sm:text-3xl font-bold tracking-tight mt-3 mb-6">Program LPK Bhakti Kencana Cianjur</h2>
+                        <p class="text-slate-600 leading-relaxed mb-6">
+                            Kami mencetak tenaga kerja profesional, terampil, dan berakhlak mulia yang siap disalurkan ke dunia kerja formal maupun mandiri di bidang perawatan keluarga.
+                        </p>
+                        <div class="space-y-4 mb-8">
+                            <div class="flex items-start space-x-3">
+                                <div class="bg-indigo-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mt-1 shadow-md">✓</div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Kurikulum Berstandar Industri</h4>
+                                    <p class="text-sm text-slate-600">Materi praktik langsung dan teori terpadu sesuai kebutuhan pasar kerja saat ini.</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <div class="bg-indigo-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mt-1 shadow-md">✓</div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Sertifikasi Resmi</h4>
+                                    <p class="text-sm text-slate-600">Lulusan mendapatkan sertifikat resmi LPK yang diakui dan siap pakai.</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <div class="bg-indigo-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mt-1 shadow-md">✓</div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Penyaluran Kerja & Konsultasi</h4>
+                                    <p class="text-sm text-slate-600">Dukungan penuh penempatan kerja serta pendampingan karier bagi peserta didik.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
 
             </div>
         </div>
     </section>
 
+    <!-- Skrip JavaScript Slider & Indikator -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const slider = document.getElementById('lpkSlider');
+            const dots = document.querySelectorAll('.dot-indicator');
+            let currentSlide = 0;
+            let autoSlideInterval;
+
+            function updateDots(index) {
+                dots.forEach((dot, i) => {
+                    if (i === index) {
+                        dot.classList.remove('w-2', 'bg-slate-300');
+                        dot.classList.add('w-6', 'bg-indigo-600');
+                    } else {
+                        dot.classList.remove('w-6', 'bg-indigo-600');
+                        dot.classList.add('w-2', 'bg-slate-300');
+                    }
+                });
+            }
+
+            window.scrollToSlide = function(index) {
+                if (window.innerWidth < 1024 && slider) {
+                    const targetChild = slider.children[index];
+                    if (targetChild) {
+                        slider.scrollTo({
+                            left: targetChild.offsetLeft - slider.offsetLeft,
+                            behavior: 'smooth'
+                        });
+                        currentSlide = index;
+                        updateDots(index);
+                    }
+                }
+            };
+
+            function startAutoSlide() {
+                autoSlideInterval = setInterval(() => {
+                    if (window.innerWidth < 1024) {
+                        currentSlide = (currentSlide + 1) % 2;
+                        scrollToSlide(currentSlide);
+                    }
+                }, 4000);
+            }
+
+            function stopAutoSlide() {
+                clearInterval(autoSlideInterval);
+            }
+
+            if (slider) {
+                let scrollTimeout;
+                slider.addEventListener('scroll', () => {
+                    if (window.innerWidth < 1024) {
+                        clearTimeout(scrollTimeout);
+                        scrollTimeout = setTimeout(() => {
+                            const scrollPosition = slider.scrollLeft;
+                            const firstChildWidth = slider.children[0].clientWidth;
+                            const index = Math.round(scrollPosition / firstChildWidth);
+                            if (index >= 0 && index < 2 && index !== currentSlide) {
+                                currentSlide = index;
+                                updateDots(index);
+                            }
+                        }, 50);
+                    }
+                }, { passive: true });
+
+                slider.addEventListener('touchstart', stopAutoSlide, { passive: true });
+                slider.addEventListener('mouseenter', stopAutoSlide);
+            }
+
+            startAutoSlide();
+        });
+    </script>
+
+    <!-- CSS Utility -->
+    <style>
+        .scrollbar-none::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-none {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
 <!-- Modal Cek Data Peserta -->
 <div id="checkModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm hidden">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden transform transition-all">
@@ -781,134 +894,157 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
     </div>
 </div>
 
-<!-- Script Modal & AJAX Pencarian dengan Animasi Download 0-100% -->
+<!-- Script Modal & AJAX Pencarian dengan Animasi Download 0-100% dan Tombol Enter -->
 <script>
-function openCheckModal() { 
-    document.getElementById('checkModal').classList.remove('hidden'); 
-}
-
-function closeCheckModal() {
-    document.getElementById('checkModal').classList.add('hidden');
-    document.getElementById('resultContainer').classList.add('hidden');
-    document.getElementById('keyword').value = '';
-}
-
-function searchData() {
-    const keyword = document.getElementById('keyword').value.trim();
-    const resultContainer = document.getElementById('resultContainer');
-    
-    if (!keyword) {
-        alert('Silakan masukkan Nama atau NIK terlebih dahulu!');
-        return;
+    function openCheckModal() { 
+        document.getElementById('checkModal').classList.remove('hidden'); 
+        // Fokuskan kursor ke input pencarian saat modal dibuka
+        setTimeout(() => {
+            const inputKeyword = document.getElementById('keyword');
+            if (inputKeyword) inputKeyword.focus();
+        }, 100);
     }
 
-    resultContainer.innerHTML = '<p class="text-center text-slate-500 py-4">Mencari data...</p>';
-    resultContainer.classList.remove('hidden');
-
-    fetch('?ajax_cari=1&keyword=' + encodeURIComponent(keyword))
-        .then(response => response.json())
-        .then(data => {
-            if (data.status === 'success') {
-                let html = '';
-                data.data.forEach((item, index) => {
-                    let downloadButton = '';
-                    
-                    // Validasi ketat memastikan kolom 'sertifikat' terisi nama file/path yang valid
-                    if (item.sertifikat && item.sertifikat.trim() !== "" && item.sertifikat !== "null" && item.sertifikat !== "-") {
-                        downloadButton = `
-                            <div class="mt-3 pt-3 border-t border-slate-200">
-                                <button id="dl-btn-${index}" onclick="triggerDownload(this, 'assets/uploads/${item.sertifikat}')" class="relative overflow-hidden w-full sm:w-auto inline-flex items-center justify-center space-x-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition shadow-sm cursor-pointer">
-                                    <span id="dl-progress-${index}" class="absolute left-0 top-0 bottom-0 bg-sky-800 w-0 transition-all duration-150 z-0"></span>
-                                    <span id="dl-text-${index}" class="relative z-10 inline-flex items-center space-x-1.5">
-                                        <span>🏆</span>
-                                        <span>Download Sertifikat</span>
-                                    </span>
-                                </button>
-                            </div>
-                        `;
-                    } else {
-                        downloadButton = `
-                            <div class="mt-3 pt-3 border-t border-slate-200">
-                                <span class="text-xs text-amber-600 font-medium">⚠️ Sertifikat belum diterbitkan / diunggah admin.</span>
-                            </div>
-                        `;
-                    }
-
-                    html += `
-                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 mb-3">
-                            <div class="flex justify-between items-center">
-                                <span class="font-bold text-slate-800">${item.nama_lengkap}</span>
-                                <span class="px-3 py-1 bg-indigo-100 text-indigo-800 text-xs font-semibold rounded-full">${item.status}</span>
-                            </div>
-                            <div class="text-sm text-slate-600 space-y-1">
-                                <p><strong>NIK:</strong> ${item.nik || '-'}</p>
-                                <p><strong>Telepon:</strong> ${item.telepon}</p>
-                                <p><strong>Program:</strong> ${item.program_pilihan}</p>
-                                <p><strong>Tanggal Daftar:</strong> ${item.tanggal_daftar}</p>
-                            </div>
-                            ${downloadButton}
-                        </div>
-                    `;
-                });
-                resultContainer.innerHTML = html;
-            } else {
-                resultContainer.innerHTML = `<div class="text-center text-red-500 py-4 font-medium">${data.message}</div>`;
-            }
-        })
-        .catch(error => {
-            resultContainer.innerHTML = `<div class="text-center text-red-500 py-4">Terjadi kesalahan pada server.</div>`;
-        });
-}
-
-function triggerDownload(buttonElement, fileUrl) {
-    if (buttonElement.classList.contains('downloading') || buttonElement.classList.contains('completed')) {
-        return;
+    function closeCheckModal() {
+        document.getElementById('checkModal').classList.add('hidden');
+        document.getElementById('resultContainer').classList.add('hidden');
+        document.getElementById('keyword').value = '';
     }
-    buttonElement.classList.add('downloading');
 
-    const btnId = buttonElement.id.replace('dl-btn-', '');
-    const progressBar = document.getElementById(`dl-progress-${btnId}`);
-    const textLabel = document.getElementById(`dl-text-${btnId}`);
-
-    let progress = 0;
-    const totalDuration = 1500;
-    const intervalTime = 30;
-    const increment = (100 / (totalDuration / intervalTime));
-
-    const downloadTimer = setInterval(() => {
-        progress += increment;
+    function searchData() {
+        const keywordInput = document.getElementById('keyword');
+        if (!keywordInput) return;
         
-        if (progress >= 100) {
-            progress = 100;
-            clearInterval(downloadTimer);
-
-            progressBar.style.width = '100%';
-            progressBar.className = "absolute left-0 top-0 bottom-0 bg-sky-700 w-full transition-all duration-300 z-0";
-            textLabel.innerHTML = `<span>✅</span><span>Unduhan Selesai!</span>`;
-            buttonElement.classList.remove('downloading');
-            buttonElement.classList.add('completed');
-
-            const hiddenAnchor = document.createElement('a');
-            hiddenAnchor.href = fileUrl;
-            hiddenAnchor.download = '';
-            document.body.appendChild(hiddenAnchor);
-            hiddenAnchor.click();
-            document.body.removeChild(hiddenAnchor);
-
-            setTimeout(() => {
-                progressBar.style.width = '0%';
-                progressBar.className = "absolute left-0 top-0 bottom-0 bg-sky-800 w-0 transition-all duration-150 z-0";
-                textLabel.innerHTML = `<span>🏆</span><span>Download Sertifikat</span>`;
-                buttonElement.classList.remove('completed');
-            }, 3000);
-
-        } else {
-            progressBar.style.width = progress + '%';
-            const currentPercent = Math.floor(progress);
-            textLabel.innerHTML = `<span>⏳</span><span>Mengunduh... (${currentPercent}%)</span>`;
+        const keyword = keywordInput.value.trim();
+        const resultContainer = document.getElementById('resultContainer');
+        
+        if (!keyword) {
+            alert('Silakan masukkan Nama atau NIK terlebih dahulu!');
+            return;
         }
-    }, intervalTime);
-}
+
+        resultContainer.innerHTML = '<p class="text-center text-slate-500 py-4">Mencari data...</p>';
+        resultContainer.classList.remove('hidden');
+
+        fetch('?ajax_cari=1&keyword=' + encodeURIComponent(keyword))
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    let html = '';
+                    data.data.forEach((item, index) => {
+                        let downloadButton = '';
+                        
+                        // Validasi ketat memastikan kolom 'sertifikat' terisi nama file/path yang valid
+                        if (item.sertifikat && item.sertifikat.trim() !== "" && item.sertifikat !== "null" && item.sertifikat !== "-") {
+                            downloadButton = `
+                                <div class="mt-3 pt-3 border-t border-slate-200">
+                                    <button type="button" id="dl-btn-${index}" onclick="triggerDownload(this, 'assets/uploads/${item.sertifikat}')" class="relative overflow-hidden w-full sm:w-auto inline-flex items-center justify-center space-x-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition shadow-sm cursor-pointer">
+                                        <span id="dl-progress-${index}" class="absolute left-0 top-0 bottom-0 bg-sky-800 w-0 transition-all duration-150 z-0"></span>
+                                        <span id="dl-text-${index}" class="relative z-10 inline-flex items-center space-x-1.5">
+                                            <span>🏆</span>
+                                            <span>Download Sertifikat</span>
+                                        </span>
+                                    </button>
+                                </div>
+                            `;
+                        } else {
+                            downloadButton = `
+                                <div class="mt-3 pt-3 border-t border-slate-200">
+                                    <span class="text-xs text-amber-600 font-medium">⚠️ Sertifikat belum diterbitkan / diunggah admin.</span>
+                                </div>
+                            `;
+                        }
+
+                        html += `
+                            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 mb-3">
+                                <div class="flex justify-between items-center">
+                                    <span class="font-bold text-slate-800">${item.nama_lengkap}</span>
+                                    <span class="px-3 py-1 bg-indigo-100 text-indigo-800 text-xs font-semibold rounded-full">${item.status}</span>
+                                </div>
+                                <div class="text-sm text-slate-600 space-y-1">
+                                    <p><strong>NIK:</strong> ${item.nik || '-'}</p>
+                                    <p><strong>Telepon:</strong> ${item.telepon}</p>
+                                    <p><strong>Program:</strong> ${item.program_pilihan}</p>
+                                    <p><strong>Tanggal Daftar:</strong> ${item.tanggal_daftar}</p>
+                                </div>
+                                ${downloadButton}
+                            </div>
+                        `;
+                    });
+                    resultContainer.innerHTML = html;
+                } else {
+                    resultContainer.innerHTML = `<div class="text-center text-red-500 py-4 font-medium">${data.message}</div>`;
+                }
+            })
+            .catch(error => {
+                resultContainer.innerHTML = `<div class="text-center text-red-500 py-4">Terjadi kesalahan pada server.</div>`;
+            });
+    }
+
+    function triggerDownload(buttonElement, fileUrl) {
+        if (buttonElement.classList.contains('downloading') || buttonElement.classList.contains('completed')) {
+            return;
+        }
+        buttonElement.classList.add('downloading');
+
+        const btnId = buttonElement.id.replace('dl-btn-', '');
+        const progressBar = document.getElementById(`dl-progress-${btnId}`);
+        const textLabel = document.getElementById(`dl-text-${btnId}`);
+
+        if (!progressBar || !textLabel) return;
+
+        let progress = 0;
+        const totalDuration = 1500;
+        const intervalTime = 30;
+        const increment = (100 / (totalDuration / intervalTime));
+
+        const downloadTimer = setInterval(() => {
+            progress += increment;
+            
+            if (progress >= 100) {
+                progress = 100;
+                clearInterval(downloadTimer);
+
+                progressBar.style.width = '100%';
+                progressBar.className = "absolute left-0 top-0 bottom-0 bg-sky-700 w-full transition-all duration-300 z-0";
+                textLabel.innerHTML = `<span>✅</span><span>Unduhan Selesai!</span>`;
+                buttonElement.classList.remove('downloading');
+                buttonElement.classList.add('completed');
+
+                const hiddenAnchor = document.createElement('a');
+                hiddenAnchor.href = fileUrl;
+                hiddenAnchor.download = '';
+                document.body.appendChild(hiddenAnchor);
+                hiddenAnchor.click();
+                document.body.removeChild(hiddenAnchor);
+
+                setTimeout(() => {
+                    progressBar.style.width = '0%';
+                    progressBar.className = "absolute left-0 top-0 bottom-0 bg-sky-800 w-0 transition-all duration-150 z-0";
+                    textLabel.innerHTML = `<span>🏆</span><span>Download Sertifikat</span>`;
+                    buttonElement.classList.remove('completed');
+                }, 3000);
+
+            } else {
+                progressBar.style.width = progress + '%';
+                const currentPercent = Math.floor(progress);
+                textLabel.innerHTML = `<span>⏳</span><span>Mengunduh... (${currentPercent}%)</span>`;
+            }
+        }, intervalTime);
+    }
+
+    // Event Listener tambahan agar pencarian bisa dipicu dengan menekan tombol "Enter" pada input NIK/Nama
+    document.addEventListener("DOMContentLoaded", function() {
+        const inputKeyword = document.getElementById('keyword');
+        if (inputKeyword) {
+            inputKeyword.addEventListener("keypress", function(event) {
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    searchData();
+                }
+            });
+        }
+    });
 </script>
 
     <!-- ================= SECTION KEUNGGULAN ================= -->
@@ -1177,7 +1313,7 @@ function triggerDownload(buttonElement, fileUrl) {
                             </div>
                             <div>
                                 <span class="font-semibold text-white block">WhatsApp Admin</span>
-                                <a href="https://wa.me/6285199274269" target="_blank" class="text-xs text-indigo-400 hover:underline">0812-3456-7890</a>
+                                <a href="https://wa.me/6285793787231" target="_blank" class="text-xs text-indigo-400 hover:underline">085793787231</a>
                             </div>
                         </div>
                     </div>
