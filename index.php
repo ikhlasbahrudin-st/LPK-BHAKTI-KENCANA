@@ -37,7 +37,6 @@ if (isset($_GET['ajax_cari']) && $_GET['ajax_cari'] == '1') {
                         'program_pilihan' => htmlspecialchars($row['program_pilihan']),
                         'tanggal_daftar'  => htmlspecialchars($row['tanggal_daftar']),
                         'status'          => htmlspecialchars($row['status']),
-                        // Menyertakan data file sertifikat (pastikan path direktori penyimpanan file sesuai, misal: uploads/sertifikat/)
                         'sertifikat'      => htmlspecialchars($row['sertifikat'] ?? '')
                     ];
                 }
@@ -57,11 +56,11 @@ if (isset($_GET['ajax_cari']) && $_GET['ajax_cari'] == '1') {
 
 // Nilai default pengaman jika tabel belum ada atau kosong
 $pendaftaran = [
-    'gelombang'         => 'Gelombang Reguler',
-    'program'           => 'Caregiver Lansia,',
-    'lokasi'            => 'Cianjur, Jawa Barat',
+    'gelombang'       => 'Gelombang Reguler',
+    'program'         => 'Caregiver Lansia,',
+    'lokasi'          => 'Cianjur, Jawa Barat',
     'telepon_panitia' => '081220192571',
-    'status'            => 'Aktif'
+    'status'          => 'Aktif'
 ];
 
 if (isset($conn) && !$conn->connect_error) {
@@ -109,7 +108,7 @@ $is_aktif = (isset($status_db) && $status_db == 'Aktif');
 $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -120,36 +119,113 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
     <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
     <!-- Leaflet CSS untuk Peta -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <style>
+        :root {
+            --p-white: #FFFFFF;
+            --p-light-gray: #F3F4F6;
+            --p-black: #111111;
+        }
+
+        body {
+            background-color: var(--p-white);
+            color: var(--p-black);
+        }
+
+        .txt-hitam {
+            color: var(--p-black);
+        }
+
+        /* Tombol Booking tegas Hitam, Putih & Abu Cerah */
+        .btn-booking {
+            background-color: var(--p-black);
+            color: var(--p-white);
+            border: 2px solid var(--p-black);
+            font-weight: 800;
+            letter-spacing: 0.01em;
+        }
+        .btn-booking:hover {
+            background-color: var(--p-white);
+            color: var(--p-black);
+            border-color: var(--p-black);
+        }
+
+        .btn-booking-abu {
+            background-color: var(--p-light-gray);
+            color: var(--p-black);
+            border: 2px solid var(--p-black);
+            font-weight: 800;
+        }
+        .btn-booking-abu:hover {
+            background-color: var(--p-black);
+            color: var(--p-white);
+            border-color: var(--p-black);
+        }
+
+        .scrollbar-none::-webkit-scrollbar, .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-none, .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        #pekerjaSlider {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .parallax-bg {
+            will-change: transform;
+            transform: translate3d(0, var(--parallax-y, 0px), 0) scale(1.1);
+        }
+        #layanan-horizontal-track {
+            will-change: transform;
+        }
+        @keyframes scrollMarquee {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+        #testimonial-track {
+            display: flex;
+            width: max-content;
+        }
+        #dashboardPersebaranMap .leaflet-tile-pane {
+            filter: grayscale(100%) contrast(105%) brightness(102%);
+        }
+    </style>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased overflow-x-hidden">
+<body class="antialiased overflow-x-hidden" style="background-color: var(--p-white); color: var(--p-black);">
+
+    <!-- ================= SCROLL PINNING / PROGRESS BAR ================= -->
+    <div class="fixed top-0 left-0 right-0 h-1.5 z-[60] pointer-events-none" style="background-color: var(--p-light-gray);">
+        <div id="scroll-progress-bar" class="h-full w-0 transition-[width] duration-75 ease-out" style="background-color: var(--p-black);"></div>
+    </div>
 
     <!-- ================= NAVBAR ================= -->
-    <nav class="bg-white shadow-sm sticky top-0 z-50">
+    <nav class="sticky top-0 z-50 border-b backdrop-blur-md" style="background-color: rgba(255, 255, 255, 0.96); border-color: var(--p-light-gray);">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between relative">
             <a href="index.php" class="flex items-center space-x-3 hover:opacity-90 transition-opacity">
                 <img src="assets/img/logo.png" alt="Logo LPK" class="w-14 h-14 sm:w-16 sm:h-16 object-contain">
                 <div>
-                    <span class="block font-bold text-base sm:text-lg leading-tight">𝙻𝙿𝙺 𝙿𝙾𝙻𝙸𝚃𝙴𝙺𝙽𝙸𝙺 𝙱𝙷𝙰𝙺𝚃𝙸 𝙺𝙴𝙽𝙲𝙰𝙽𝙰</span>
-                    <span class="text-xs text-slate-500">Training Center</span>
+                    <span class="block font-extrabold text-base sm:text-lg leading-tight txt-hitam">𝙻𝙿𝙺 𝙿𝙾𝙻𝙸𝚃𝙴𝙺𝙽𝙸𝙺 𝙱𝙷𝙰𝙺𝚃𝙸 𝙺𝙴𝙽𝙲𝙰𝙽𝙰</span>
+                    <span class="text-xs font-bold txt-hitam">Training Center</span>
                 </div>
             </a>
 
             <!-- Menu Desktop -->
-            <div class="hidden md:flex space-x-8 font-medium text-slate-700">
-                <a href="#layanan" class="hover:text-indigo-600 transition">Layanan</a>
-                <a href="#pegawai-lpk" class="hover:text-indigo-600 transition">Pegawai LPK</a>
-                <a href="#lpk" class="hover:text-indigo-600 transition">Program LPK</a>
-                <a href="#keunggulan" class="hover:text-indigo-600 transition">Keunggulan</a>
-                <a href="#kontak" class="hover:text-indigo-600 transition">Kontak</a>
+            <div class="hidden md:flex space-x-8 font-bold txt-hitam">
+                <a href="#layanan" class="hover:underline underline-offset-4 transition">Layanan</a>
+                <a href="#pegawai-lpk" class="hover:underline underline-offset-4 transition">Pegawai LPK</a>
+                <a href="#lpk" class="hover:underline underline-offset-4 transition">Program LPK</a>
+                <a href="#keunggulan" class="hover:underline underline-offset-4 transition">Keunggulan</a>
+                <a href="#kontak" class="hover:underline underline-offset-4 transition">Kontak</a>
             </div>
 
             <!-- Tombol Konsultasi & Hamburger Mobile -->
             <div class="flex items-center space-x-3">
-                <a href="https://wa.me/6285199274269" target="_blank" class="hidden sm:inline-block bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-full font-medium shadow-sm transition text-sm">
+                <a href="https://wa.me/6285199274269" target="_blank" class="hidden sm:inline-block px-5 py-2.5 rounded-full text-sm transition btn-booking">
                     WhatsApp Konsultasi
                 </a>
 
-                <button id="menu-btn" type="button" class="md:hidden text-slate-700 focus:outline-none p-2.5 rounded-xl hover:bg-slate-100 transition cursor-pointer relative z-50 border border-slate-200 shadow-xs" aria-label="Menu Mobile">
+                <button id="menu-btn" type="button" class="md:hidden focus:outline-none p-2.5 rounded-xl transition cursor-pointer relative z-50 border" style="background-color: var(--p-light-gray); color: var(--p-black); border-color: var(--p-black);" aria-label="Menu Mobile">
                     <svg id="menu-icon" class="w-6 h-6 pointer-events-none transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path id="icon-path" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h16"></path>
                     </svg>
@@ -158,16 +234,16 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
         </div>
 
         <!-- Menu Dropdown Mobile -->
-        <div id="mobile-menu" class="hidden md:hidden absolute top-20 left-0 w-full bg-white/95 backdrop-blur-md border-b border-slate-200 px-6 py-6 space-y-4 shadow-xl z-45 transition-all duration-300">
-            <div class="flex flex-col space-y-3 font-medium text-slate-700">
-                <a href="#layanan" class="mobile-link hover:text-indigo-600 transition py-2 border-b border-slate-100 block">Layanan</a>
-                <a href="#pegawai-lpk" class="mobile-link hover:text-indigo-600 transition py-2 border-b border-slate-100 block">Pegawai LPK</a>
-                <a href="#lpk" class="mobile-link hover:text-indigo-600 transition py-2 border-b border-slate-100 block">Program LPK</a>
-                <a href="#keunggulan" class="mobile-link hover:text-indigo-600 transition py-2 border-b border-slate-100 block">Keunggulan</a>
-                <a href="#kontak" class="mobile-link hover:text-indigo-600 transition py-2 block">Kontak</a>
+        <div id="mobile-menu" class="hidden md:hidden absolute top-20 left-0 w-full backdrop-blur-md border-b px-6 py-6 space-y-4 z-45 transition-all duration-300" style="background-color: var(--p-white); border-color: var(--p-light-gray); color: var(--p-black);">
+            <div class="flex flex-col space-y-3 font-bold">
+                <a href="#layanan" class="mobile-link transition py-2 border-b block" style="border-color: var(--p-light-gray);">Layanan</a>
+                <a href="#pegawai-lpk" class="mobile-link transition py-2 border-b block" style="border-color: var(--p-light-gray);">Pegawai LPK</a>
+                <a href="#lpk" class="mobile-link transition py-2 border-b block" style="border-color: var(--p-light-gray);">Program LPK</a>
+                <a href="#keunggulan" class="mobile-link transition py-2 border-b block" style="border-color: var(--p-light-gray);">Keunggulan</a>
+                <a href="#kontak" class="mobile-link transition py-2 block">Kontak</a>
             </div>
             <div class="pt-2">
-                <a href="https://wa.me/6285199274269" target="_blank" class="block text-center bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3 rounded-xl font-medium shadow-sm transition text-sm">
+                <a href="https://wa.me/6285199274269" target="_blank" class="block text-center px-5 py-3 rounded-xl text-sm transition btn-booking">
                     WhatsApp Konsultasi
                 </a>
             </div>
@@ -212,26 +288,26 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
     });
     </script>
 
-    <!-- ================= HERO SECTION ================= -->
-    <header class="relative bg-slate-900 text-white py-20 lg:py-32 overflow-hidden" data-aos="fade" data-aos-duration="1000">
-        <div id="hero-slider" class="absolute inset-0 z-0">
+    <!-- ================= HERO SECTION (PARALLAX + SLIDER) ================= -->
+    <header id="hero-parallax" class="relative py-24 lg:py-36 overflow-hidden border-b" style="background-color: var(--p-light-gray); color: var(--p-black); border-color: var(--p-light-gray);" data-aos="fade" data-aos-duration="1000">
+        <div id="hero-slider" class="parallax-bg absolute inset-0 z-0" data-parallax-speed="0.35">
             <div class="hero-slide absolute inset-0 bg-cover bg-center transition-opacity duration-1000 opacity-100" style="background-image: url('assets/hero/slide1.jpg');"></div>
             <div class="hero-slide absolute inset-0 bg-cover bg-center transition-opacity duration-1000 opacity-0" style="background-image: url('assets/hero/slide2.jpg');"></div>
             <div class="hero-slide absolute inset-0 bg-cover bg-center transition-opacity duration-1000 opacity-0" style="background-image: url('assets/hero/slide3.jpg');"></div>
-            <div class="absolute inset-0 bg-gradient-to-br from-indigo-950/90 via-indigo-900/80 to-slate-950/90"></div>
+            <div class="absolute inset-0" style="background: linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(243, 244, 246, 0.85) 55%, rgba(255, 255, 255, 0.94) 100%);"></div>
         </div>
 
-        <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center max-w-3xl" data-aos="zoom-in" data-aos-duration="1000">
-            <span class="bg-indigo-500/30 text-indigo-200 text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider mb-4 inline-block backdrop-blur-sm">Resmi & Tersertifikasi</span>
-            <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight mb-6 leading-tight drop-shadow-sm">
+        <div id="hero-content-parallax" class="parallax-bg relative z-10 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center" data-parallax-speed="-0.12" data-aos="zoom-in" data-aos-duration="1000">
+            <span class="text-xs font-extrabold px-4 py-1.5 rounded-full uppercase tracking-wider mb-4 inline-block border txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">Resmi & Tersertifikasi</span>
+            <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight mb-6 leading-tight txt-hitam">
                 Solusi Terbaik Perawatan Keluarga & Pelatihan Kerja Profesional
             </h1>
-            <p class="text-base sm:text-lg text-indigo-100 mb-10 drop-shadow-sm">
+            <p class="text-base sm:text-lg mb-10 font-semibold txt-hitam">
                 Layanan Daycare, Home Care Anak Usia Dini, Perawatan Lansia (Caregiver), serta Pelatihan Kerja siap cetak tenaga andal.
             </p>
             <div class="flex flex-col sm:flex-row justify-center gap-4">
-                <a href="#layanan" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-8 py-3.5 rounded-xl shadow-lg transition">Jelajahi Layanan</a>
-                <a href="#lpk" class="bg-white/10 hover:bg-white/20 hover:backdrop-blur-md text-white border border-white/20 font-medium px-8 py-3.5 rounded-xl transition">Daftar LPK</a>
+                <a href="#layanan" class="px-8 py-3.5 rounded-xl transition btn-booking">Pesan Layanan</a>
+                <a href="#lpk" class="px-8 py-3.5 rounded-xl transition btn-booking-abu">Daftar Pelatihan LPK</a>
             </div>
         </div>
     </header>
@@ -256,117 +332,117 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
         }
     </script>
 
-<!-- ================= 4 PILAR LAYANAN UTAMA ================= -->
-    <section id="layanan" class="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-hidden">
-        <div class="text-center max-w-2xl mx-auto mb-16" data-aos="fade-up" data-aos-duration="800">
-            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight mb-4">Pilar Layanan Utama Kami</h2>
-            <p class="text-slate-600 text-sm sm:text-base">Pilih layanan profesional yang dirancang khusus untuk memenuhi kebutuhan kasih sayang dan kesehatan keluarga Anda.</p>
-        </div>
-        
-        <!-- Wrapper Container Scroll Horisontal Mobile & Grid Desktop -->
-        <div id="layanan-container" class="flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 overflow-x-auto md:overflow-visible snap-x snap-mandatory scrollbar-none pb-4 -mx-4 px-4 md:mx-0 md:px-0">
-            
-            <!-- 1. PBK Daycare -->
-            <div data-aos="fade-up" data-aos-delay="100" class="min-w-[65%] sm:min-w-[260px] md:min-w-0 h-[440px] sm:h-[480px] snap-center relative rounded-3xl p-5 shadow-xl overflow-hidden bg-cover bg-center group transition hover:-translate-y-1 flex-shrink-0 flex flex-col justify-between" style="background-image: url('assets/layanan/homecare-anak.jpg');">
-                <!-- Gradasi gelap dari atas ke bawah khas kartu profil -->
-                <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-black/20"></div>
-                
-                <div class="relative z-10 flex justify-between items-center">
-                    <span class="bg-indigo-600/90 text-white text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider backdrop-blur-sm">Daycare</span>
+    <!-- ================= 4 PILAR LAYANAN UTAMA (HORIZONTAL SCROLLING) ================= -->
+    <section id="layanan" class="relative" style="background-color: var(--p-white);">
+        <div id="layanan-scroll-stage" class="lg:h-[220vh] relative">
+            <div class="lg:sticky lg:top-20 lg:h-[calc(100vh-5rem)] flex flex-col justify-center py-16 lg:py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-hidden">
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 lg:mb-8" data-aos="fade-up" data-aos-duration="800">
+                    <div class="text-center md:text-left max-w-2xl">
+                        <span class="font-extrabold text-xs uppercase tracking-wider px-3.5 py-1 rounded-full border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">Horizontal Showcase</span>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-2 mb-2 txt-hitam">Pilar Layanan Utama Kami</h2>
+                        <p class="text-sm sm:text-base font-medium txt-hitam">Pilih layanan profesional yang dirancang khusus untuk memenuhi kebutuhan kasih sayang dan kesehatan keluarga Anda.</p>
+                    </div>
+                    <div class="hidden lg:flex items-center gap-3 text-xs font-extrabold txt-hitam">
+                        <span>Gulir Horizontal</span>
+                        <div class="w-32 h-2 rounded-full overflow-hidden border" style="background-color: var(--p-light-gray); border-color: var(--p-black);">
+                            <div id="layanan-h-progress" class="h-full w-0 transition-[width] duration-75" style="background-color: var(--p-black);"></div>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="relative z-10 text-white flex flex-col justify-end">
-                    <h3 class="text-xl font-extrabold mb-1 tracking-tight">PBK Daycare</h3>
-                    <p class="text-slate-300 text-xs mb-3 line-clamp-2">
-                        Lingkungan aman, higienis, dan edukatif untuk buah hati Anda.
-                    </p>
-                    <div class="flex items-center space-x-1.5 text-indigo-300 text-[11px] font-medium mb-4">
-                        <span></span>
-                        <span>Penitipan Harian / Full Jam</span>
+                <!-- Container Scroll Horisontal Mobile & Scroll-Driven Horizontal Desktop -->
+                <div id="layanan-container" class="flex gap-4 md:gap-6 overflow-x-auto lg:overflow-visible snap-x snap-mandatory scrollbar-none pb-4 -mx-4 px-4 lg:mx-0 lg:px-0">
+                    <div id="layanan-horizontal-track" class="flex gap-4 md:gap-6">
+                        <!-- 1. PBK Daycare -->
+                        <div data-aos="fade-up" data-aos-delay="100" class="w-[72vw] sm:w-[290px] md:w-[320px] lg:w-[340px] h-[420px] sm:h-[450px] snap-center relative rounded-3xl p-5 overflow-hidden bg-cover bg-center group transition hover:-translate-y-1 flex-shrink-0 flex flex-col justify-between border" style="background-image: url('assets/layanan/homecare-anak.jpg'); border-color: var(--p-light-gray);">
+                            <div class="absolute inset-0" style="background: linear-gradient(to top, rgba(255, 255, 255, 0.96) 0%, rgba(243, 244, 246, 0.82) 55%, rgba(255, 255, 255, 0.25) 100%);"></div>
+                            <div class="relative z-10 flex justify-between items-center">
+                                <span class="text-[11px] font-extrabold px-3 py-1 rounded-full uppercase tracking-wider border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">Daycare</span>
+                            </div>
+                            <div class="relative z-10 flex flex-col justify-end txt-hitam">
+                                <h3 class="text-xl font-extrabold mb-1 tracking-tight txt-hitam">PBK Daycare</h3>
+                                <p class="text-xs mb-3 line-clamp-2 font-semibold txt-hitam">
+                                    Lingkungan aman, higienis, dan edukatif untuk buah hati Anda.
+                                </p>
+                                <div class="flex items-center space-x-1.5 text-[11px] font-bold mb-4 txt-hitam">
+                                    <span>Penitipan Harian / Full Jam</span>
+                                </div>
+                                <a href="daycare.php" class="block text-center py-2.5 rounded-xl text-xs transition btn-booking">
+                                    Klik untuk Detail & Booking
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- 2. PBK Babycare -->
+                        <div data-aos="fade-up" data-aos-delay="200" class="w-[72vw] sm:w-[290px] md:w-[320px] lg:w-[340px] h-[420px] sm:h-[450px] snap-center relative rounded-3xl p-5 overflow-hidden bg-cover bg-center group transition hover:-translate-y-1 flex-shrink-0 flex flex-col justify-between border" style="background-image: url('assets/layanan/homecare-babycare.jpg'); border-color: var(--p-light-gray);">
+                            <div class="absolute inset-0" style="background: linear-gradient(to top, rgba(255, 255, 255, 0.96) 0%, rgba(243, 244, 246, 0.82) 55%, rgba(255, 255, 255, 0.25) 100%);"></div>
+                            <div class="relative z-10 flex justify-between items-center">
+                                <span class="text-[11px] font-extrabold px-3 py-1 rounded-full uppercase tracking-wider border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">Babycare</span>
+                            </div>
+                            <div class="relative z-10 flex flex-col justify-end txt-hitam">
+                                <h3 class="text-xl font-extrabold mb-1 tracking-tight txt-hitam">PBK Babycare</h3>
+                                <p class="text-xs mb-3 line-clamp-2 font-semibold txt-hitam">
+                                    Perawatan khusus bayi baru lahir hingga balita dengan penuh kelembutan.
+                                </p>
+                                <div class="flex items-center space-x-1.5 text-[11px] font-bold mb-4 txt-hitam">
+                                    <span>Perawatan Khusus Bayi</span>
+                                </div>
+                                <a href="babycare.php" class="block text-center py-2.5 rounded-xl text-xs transition btn-booking">
+                                    Klik untuk Detail & Booking
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- 3. PBK Homecare -->
+                        <div data-aos="fade-up" data-aos-delay="300" class="w-[72vw] sm:w-[290px] md:w-[320px] lg:w-[340px] h-[420px] sm:h-[450px] snap-center relative rounded-3xl p-5 overflow-hidden bg-cover bg-center group transition hover:-translate-y-1 flex-shrink-0 flex flex-col justify-between border" style="background-image: url('assets/layanan/homecare.jpg'); border-color: var(--p-light-gray);">
+                            <div class="absolute inset-0" style="background: linear-gradient(to top, rgba(255, 255, 255, 0.96) 0%, rgba(243, 244, 246, 0.82) 55%, rgba(255, 255, 255, 0.25) 100%);"></div>
+                            <div class="relative z-10 flex justify-between items-center">
+                                <span class="text-[11px] font-extrabold px-3 py-1 rounded-full uppercase tracking-wider border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">Homecare</span>
+                            </div>
+                            <div class="relative z-10 flex flex-col justify-end txt-hitam">
+                                <h3 class="text-xl font-extrabold mb-1 tracking-tight txt-hitam">PBK Homecare</h3>
+                                <p class="text-xs mb-3 line-clamp-2 font-semibold txt-hitam">
+                                    Layanan kesehatan dan perawat privat yang didatangkan ke rumah.
+                                </p>
+                                <div class="flex items-center space-x-1.5 text-[11px] font-bold mb-4 txt-hitam">
+                                    <span>Medis & Non-Medis</span>
+                                </div>
+                                <a href="homecare.php" class="block text-center py-2.5 rounded-xl text-xs transition btn-booking">
+                                    Klik untuk Detail & Booking
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- 4. PBK Caregiver -->
+                        <div data-aos="fade-up" data-aos-delay="400" class="w-[72vw] sm:w-[290px] md:w-[320px] lg:w-[340px] h-[420px] sm:h-[450px] snap-center relative rounded-3xl p-5 overflow-hidden bg-cover bg-center group transition hover:-translate-y-1 flex-shrink-0 flex flex-col justify-between border" style="background-image: url('assets/layanan/homecare-lansia.jpg'); border-color: var(--p-light-gray);">
+                            <div class="absolute inset-0" style="background: linear-gradient(to top, rgba(255, 255, 255, 0.96) 0%, rgba(243, 244, 246, 0.82) 55%, rgba(255, 255, 255, 0.25) 100%);"></div>
+                            <div class="relative z-10 flex justify-between items-center">
+                                <span class="text-[11px] font-extrabold px-3 py-1 rounded-full uppercase tracking-wider border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">Caregiver</span>
+                            </div>
+                            <div class="relative z-10 flex flex-col justify-end txt-hitam">
+                                <h3 class="text-xl font-extrabold mb-1 tracking-tight txt-hitam">PBK Caregiver</h3>
+                                <p class="text-xs mb-3 line-clamp-2 font-semibold txt-hitam">
+                                    Pendampingan dan perawatan khusus lansia di rumah penuh kesabaran.
+                                </p>
+                                <div class="flex items-center space-x-1.5 text-[11px] font-bold mb-4 txt-hitam">
+                                    <span>Live-in / Shift Jaga</span>
+                                </div>
+                                <a href="caregiver.php" class="block text-center py-2.5 rounded-xl text-xs transition btn-booking">
+                                    Klik untuk Detail & Booking
+                                </a>
+                            </div>
+                        </div>
                     </div>
-                    <a href="daycare.php" class="block text-center bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold py-2.5 rounded-xl text-xs backdrop-blur-sm transition">
-                        Klik untuk Detail & Booking
-                    </a>
+                </div>
+
+                <!-- Indikator Titik (Dots) Khusus Tampilan Mobile & Tablet -->
+                <div class="flex justify-center items-center space-x-2 mt-6 lg:hidden">
+                    <span class="dot h-2 w-6 rounded-full transition-all duration-300" style="background-color: var(--p-black);"></span>
+                    <span class="dot h-2 w-2 rounded-full transition-all duration-300" style="background-color: var(--p-light-gray);"></span>
+                    <span class="dot h-2 w-2 rounded-full transition-all duration-300" style="background-color: var(--p-light-gray);"></span>
+                    <span class="dot h-2 w-2 rounded-full transition-all duration-300" style="background-color: var(--p-light-gray);"></span>
                 </div>
             </div>
-
-            <!-- 2. PBK Babycare -->
-            <div data-aos="fade-up" data-aos-delay="200" class="min-w-[65%] sm:min-w-[260px] md:min-w-0 h-[440px] sm:h-[480px] snap-center relative rounded-3xl p-5 shadow-xl overflow-hidden bg-cover bg-center group transition hover:-translate-y-1 flex-shrink-0 flex flex-col justify-between" style="background-image: url('assets/layanan/homecare-babycare.jpg');">
-                <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-black/20"></div>
-                
-                <div class="relative z-10 flex justify-between items-center">
-                    <span class="bg-pink-600/90 text-white text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider backdrop-blur-sm">Babycare</span>
-                </div>
-
-                <div class="relative z-10 text-white flex flex-col justify-end">
-                    <h3 class="text-xl font-extrabold mb-1 tracking-tight">PBK Babycare</h3>
-                    <p class="text-slate-300 text-xs mb-3 line-clamp-2">
-                        Perawatan khusus bayi baru lahir hingga balita dengan penuh kelembutan.
-                    </p>
-                    <div class="flex items-center space-x-1.5 text-pink-300 text-[11px] font-medium mb-4">
-                        <span></span>
-                        <span>Perawatan Khusus Bayi</span>
-                    </div>
-                    <a href="babycare.php" class="block text-center bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold py-2.5 rounded-xl text-xs backdrop-blur-sm transition">
-                        Klik untuk Detail & Booking
-                    </a>
-                </div>
-            </div>
-
-            <!-- 3. PBK Homecare -->
-            <div data-aos="fade-up" data-aos-delay="300" class="min-w-[65%] sm:min-w-[260px] md:min-w-0 h-[440px] sm:h-[480px] snap-center relative rounded-3xl p-5 shadow-xl overflow-hidden bg-cover bg-center group transition hover:-translate-y-1 flex-shrink-0 flex flex-col justify-between" style="background-image: url('assets/layanan/homecare.jpg');">
-                <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-black/20"></div>
-                
-                <div class="relative z-10 flex justify-between items-center">
-                    <span class="bg-sky-600/90 text-white text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider backdrop-blur-sm">Homecare</span>
-                </div>
-
-                <div class="relative z-10 text-white flex flex-col justify-end">
-                    <h3 class="text-xl font-extrabold mb-1 tracking-tight">PBK Homecare</h3>
-                    <p class="text-slate-300 text-xs mb-3 line-clamp-2">
-                        Layanan kesehatan dan perawat privat yang didatangkan ke rumah.
-                    </p>
-                    <div class="flex items-center space-x-1.5 text-sky-300 text-[11px] font-medium mb-4">
-                        <span></span>
-                        <span>Medis & Non-Medis</span>
-                    </div>
-                    <a href="homecare.php" class="block text-center bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold py-2.5 rounded-xl text-xs backdrop-blur-sm transition">
-                        Klik untuk Detail & Booking
-                    </a>
-                </div>
-            </div>
-
-            <!-- 4. PBK Caregiver -->
-            <div data-aos="fade-up" data-aos-delay="400" class="min-w-[65%] sm:min-w-[260px] md:min-w-0 h-[440px] sm:h-[480px] snap-center relative rounded-3xl p-5 shadow-xl overflow-hidden bg-cover bg-center group transition hover:-translate-y-1 flex-shrink-0 flex flex-col justify-between" style="background-image: url('assets/layanan/homecare-lansia.jpg');">
-                <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-black/20"></div>
-                
-                <div class="relative z-10 flex justify-between items-center">
-                    <span class="bg-emerald-600/90 text-white text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider backdrop-blur-sm">Caregiver</span>
-                </div>
-
-                <div class="relative z-10 text-white flex flex-col justify-end">
-                    <h3 class="text-xl font-extrabold mb-1 tracking-tight">PBK Caregiver</h3>
-                    <p class="text-slate-300 text-xs mb-3 line-clamp-2">
-                        Pendampingan dan perawatan khusus lansia di rumah penuh kesabaran.
-                    </p>
-                    <div class="flex items-center space-x-1.5 text-emerald-300 text-[11px] font-medium mb-4">
-                        <span></span>
-                        <span>Live-in / Shift Jaga</span>
-                    </div>
-                    <a href="caregiver.php" class="block text-center bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold py-2.5 rounded-xl text-xs backdrop-blur-sm transition">
-                        Klik untuk Detail & Booking
-                    </a>
-                </div>
-            </div>
-
-        </div>
-
-        <!-- Indikator Titik (Dots) Khusus Tampilan Mobile -->
-        <div class="flex justify-center items-center space-x-2 mt-6 md:hidden">
-            <span class="dot h-2 w-6 bg-indigo-600 rounded-full transition-all duration-300"></span>
-            <span class="dot h-2 w-2 bg-slate-300 rounded-full transition-all duration-300"></span>
-            <span class="dot h-2 w-2 bg-slate-300 rounded-full transition-all duration-300"></span>
-            <span class="dot h-2 w-2 bg-slate-300 rounded-full transition-all duration-300"></span>
         </div>
     </section>
 
@@ -375,48 +451,39 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
     const container = document.getElementById('layanan-container');
     const dots = document.querySelectorAll('.dot');
 
-    if (container) {
+    if (container && dots.length > 0) {
         container.addEventListener('scroll', () => {
             const scrollLeft = container.scrollLeft;
-            const card = container.querySelector('div');
-            const cardWidth = card.offsetWidth + 16; // Lebar card + gap (gap-4 = 16px)
-            const index = Math.round(scrollLeft / cardWidth);
+            const card = container.querySelector('.w-\\[72vw\\]');
+            const cardWidth = card ? card.offsetWidth + 16 : 280;
+            const index = Math.min(dots.length - 1, Math.max(0, Math.round(scrollLeft / cardWidth)));
 
             dots.forEach((dot, i) => {
                 if (i === index) {
-                    dot.classList.remove('w-2', 'bg-slate-300');
-                    dot.classList.add('w-6', 'bg-indigo-600');
+                    dot.classList.remove('w-2');
+                    dot.classList.add('w-6');
+                    dot.style.backgroundColor = 'var(--p-black)';
                 } else {
-                    dot.classList.remove('w-6', 'bg-indigo-600');
-                    dot.classList.add('w-2', 'bg-slate-300');
+                    dot.classList.remove('w-6');
+                    dot.classList.add('w-2');
+                    dot.style.backgroundColor = 'var(--p-light-gray)';
                 }
             });
         });
     }
     </script>
 
-    <!-- CSS Tambahan untuk Menyembunyikan Scrollbar Bawaan -->
-    <style>
-    .scrollbar-none::-webkit-scrollbar {
-        display: none;
-    }
-    .scrollbar-none {
-        -ms-overflow-style: none;
-        scrollbar-width: none;
-    }
-    </style>
-
-<!-- ================= SECTION PEGAWAI LPK ================= -->
+    <!-- ================= SECTION PEGAWAI LPK ================= -->
     <section id="pegawai-lpk" class="mt-16 py-8 overflow-hidden" data-aos="fade-up" data-aos-duration="1000">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="mb-8 flex flex-col items-center justify-center gap-4 text-center">
                 <div>
-                    <h3 class="text-2xl md:text-3xl font-bold text-slate-900">Daftar Talenta & Pegawai LPK</h3>
-                    <p class="text-slate-600 text-sm mt-1">Pilih tenaga profesional bersertifikat kami yang siap bertugas. (Klik kartu untuk melihat detail)</p>
+                    <h3 class="text-2xl md:text-3xl font-extrabold txt-hitam">Daftar Talenta & Pegawai LPK</h3>
+                    <p class="text-sm mt-1 font-medium txt-hitam">Pilih tenaga profesional bersertifikat kami yang siap bertugas. (Klik kartu untuk melihat detail & booking)</p>
                 </div>
 
                 <div id="sliderControlWrapper" class="hidden flex-wrap items-center justify-center gap-2">
-                    <button id="togglePlayBtn" class="flex items-center space-x-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-full text-xs font-semibold transition border border-slate-200 shadow-sm cursor-pointer">
+                    <button id="togglePlayBtn" class="flex items-center space-x-2 px-4 py-2 rounded-full text-xs font-extrabold transition border cursor-pointer txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">
                         <svg id="playPauseIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                             <path id="iconSvgPath" d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
                         </svg>
@@ -426,12 +493,12 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
 
                 <!-- MENU FILTER BERDASARKAN JAM KERJA -->
                 <div id="filterJamKerjaContainer" class="flex flex-wrap items-center justify-center gap-2 mt-2">
-                    <button data-filter="all" class="filter-btn bg-indigo-600 text-white px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm transition cursor-pointer">Semua Jam Kerja</button>
-                    <button data-filter="Shift Pagi" class="filter-btn bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm transition cursor-pointer">Shift Pagi</button>
-                    <button data-filter="Shift Siang" class="filter-btn bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm transition cursor-pointer">Shift Siang</button>
-                    <button data-filter="Shift Malam" class="filter-btn bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm transition cursor-pointer">Shift Malam</button>
-                    <button data-filter="Full Time" class="filter-btn bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm transition cursor-pointer">Full Time</button>
-                    <button data-filter="Live-in" class="filter-btn bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm transition cursor-pointer">Live-in</button>
+                    <button data-filter="all" class="filter-btn active-filter px-4 py-1.5 rounded-full text-xs font-extrabold transition cursor-pointer border" style="background-color: var(--p-black); color: var(--p-white); border-color: var(--p-black);">Semua Jam Kerja</button>
+                    <button data-filter="Shift Pagi" class="filter-btn border px-4 py-1.5 rounded-full text-xs font-extrabold transition cursor-pointer txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">Shift Pagi</button>
+                    <button data-filter="Shift Siang" class="filter-btn border px-4 py-1.5 rounded-full text-xs font-extrabold transition cursor-pointer txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">Shift Siang</button>
+                    <button data-filter="Shift Malam" class="filter-btn border px-4 py-1.5 rounded-full text-xs font-extrabold transition cursor-pointer txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">Shift Malam</button>
+                    <button data-filter="Full Time" class="filter-btn border px-4 py-1.5 rounded-full text-xs font-extrabold transition cursor-pointer txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">Full Time</button>
+                    <button data-filter="Live-in" class="filter-btn border px-4 py-1.5 rounded-full text-xs font-extrabold transition cursor-pointer txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">Live-in</button>
                 </div>
             </div>
 
@@ -441,11 +508,11 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
             ?>
 
             <?php if ($result_pekerja && mysqli_num_rows($result_pekerja) > 0): ?>
-            <!-- Tambahkan justify-center agar jika data sedikit, posisinya berada di tengah -->
             <div class="relative overflow-hidden py-2">
                 <div class="flex overflow-x-auto gap-6 pb-6 pt-2 snap-x snap-mandatory scroll-smooth no-scrollbar justify-start md:justify-center" id="pekerjaSlider">
                     <?php while ($row = mysqli_fetch_assoc($result_pekerja)): ?>
-                    <div class="relative min-w-[220px] sm:min-w-[240px] md:min-w-[260px] max-w-[260px] h-[360px] rounded-2xl overflow-hidden shadow-md border border-slate-200 flex flex-col justify-between p-4 group cursor-pointer pekerja-card flex-shrink-0 bg-white transition-all duration-300 hover:shadow-xl hover:-translate-y-1"
+                    <div class="relative min-w-[220px] sm:min-w-[240px] md:min-w-[260px] max-w-[260px] h-[360px] rounded-2xl overflow-hidden border flex flex-col justify-between p-4 group cursor-pointer pekerja-card flex-shrink-0 transition-all duration-300 hover:-translate-y-1"
+                         style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);"
                          data-foto="<?= htmlspecialchars($row['foto']); ?>"
                          data-nama="<?= htmlspecialchars($row['nama_lengkap']); ?>"
                          data-spesialisasi="<?= htmlspecialchars($row['spesialisasi']); ?>"
@@ -455,70 +522,64 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
                             <img src="<?= htmlspecialchars($row['foto']); ?>" alt="<?= htmlspecialchars($row['nama_lengkap']); ?>" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
                         </div>
 
-                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-950/20 to-transparent z-10"></div>
+                        <div class="absolute inset-0 z-10" style="background: linear-gradient(to top, rgba(255, 255, 255, 0.96) 0%, rgba(243, 244, 246, 0.78) 55%, rgba(255, 255, 255, 0.2) 100%);"></div>
 
                         <div class="relative z-20 flex justify-between items-start w-full gap-2">
-                            <span class="bg-indigo-600/90 backdrop-blur-md text-white text-[10px] font-semibold px-2.5 py-1 rounded-full uppercase tracking-wider truncate max-w-[120px]">
+                            <span class="text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider truncate max-w-[120px] border txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">
                                 <?= htmlspecialchars($row['spesialisasi']); ?>
                             </span>
 
                             <?php if ($row['status_pekerja'] == 'Tersedia'): ?>
-                                <span class="bg-emerald-500/95 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-sm whitespace-nowrap">Tersedia</span>
+                                <span class="text-[10px] font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap" style="background-color: var(--p-black); color: var(--p-white);">Tersedia</span>
                             <?php else: ?>
-                                <span class="bg-amber-500/95 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-sm whitespace-nowrap">Bertugas</span>
+                                <span class="text-[10px] font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">Bertugas</span>
                             <?php endif; ?>
                         </div>
 
-                        <div class="relative z-20 text-white space-y-1 w-full pb-1">
-                            <h4 class="font-bold text-base leading-tight drop-shadow-md line-clamp-2">
+                        <div class="relative z-20 space-y-1.5 w-full pb-1 txt-hitam">
+                            <h4 class="font-extrabold text-base leading-tight line-clamp-2 txt-hitam">
                                 <?= htmlspecialchars($row['nama_lengkap']); ?>
                             </h4>
-                            <p class="text-[11px] text-indigo-200 font-medium">⏰ <?= htmlspecialchars($row['jam_kerja']); ?></p>
-                            <p class="text-[10px] text-slate-200 italic">Klik untuk Detail & Booking</p>
+                            <p class="text-[11px] font-bold txt-hitam">⏰ <?= htmlspecialchars($row['jam_kerja']); ?></p>
+                            <span class="inline-block px-2.5 py-1 rounded-lg text-[10px] font-extrabold btn-booking">Klik untuk Detail & Booking</span>
                         </div>
                     </div>
                     <?php endwhile; ?>
                 </div>
             </div>
             <?php else: ?>
-                <div class="text-center py-8 text-slate-500 bg-white rounded-2xl border border-slate-200">
+                <div class="text-center py-8 rounded-2xl border font-bold txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);">
                     Belum ada data pegawai/talenta yang tersedia di database.
                 </div>
             <?php endif; ?>
         </div>
     </section>
 
-    <style>
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        #pekerjaSlider { user-select: none; -webkit-user-select: none; }
-    </style>
-
     <!-- Modal Pop-up Pekerja -->
-    <div id="photoModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl overflow-hidden max-w-sm w-full shadow-2xl relative transform transition-all" onclick="event.stopPropagation()">
-            <button onclick="closeModal()" class="absolute top-3 right-3 z-30 bg-black/50 hover:bg-black/70 text-white w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm transition cursor-pointer">✕</button>
+    <div id="photoModal" class="fixed inset-0 z-50 hidden backdrop-blur-sm flex items-center justify-center p-4" style="background-color: rgba(17, 17, 17, 0.55);">
+        <div class="rounded-3xl overflow-hidden max-w-sm w-full relative transform transition-all border" style="background-color: var(--p-white); border-color: var(--p-light-gray);" onclick="event.stopPropagation()">
+            <button onclick="closeModal()" class="absolute top-3 right-3 z-30 w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-sm transition cursor-pointer" style="background-color: var(--p-black); color: var(--p-white);">✕</button>
             
-            <div class="relative w-full h-64 bg-slate-100">
+            <div class="relative w-full h-64" style="background-color: var(--p-light-gray);">
                 <img id="modalImg" src="" alt="Foto Pekerja" class="w-full h-full object-cover">
-                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent"></div>
+                <div class="absolute inset-0" style="background: linear-gradient(to top, rgba(255, 255, 255, 0.75), transparent);"></div>
             </div>
 
-            <div class="p-6 space-y-4 bg-white text-center">
+            <div class="p-6 space-y-4 text-center" style="background-color: var(--p-white);">
                 <div>
-                    <span id="modalSpesialisasi" class="inline-block bg-indigo-50 text-indigo-600 text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider mb-2"></span>
-                    <h3 id="modalNama" class="text-xl font-bold text-slate-900 leading-tight"></h3>
-                    <p class="text-xs text-slate-500 mt-1">Silakan hubungi admin LPK untuk informasi ketersediaan dan proses booking talenta ini.</p>
+                    <span id="modalSpesialisasi" class="inline-block text-xs font-extrabold px-3 py-1 rounded-full uppercase tracking-wider mb-2 border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);"></span>
+                    <h3 id="modalNama" class="text-xl font-extrabold leading-tight txt-hitam"></h3>
+                    <p class="text-xs mt-1 font-medium txt-hitam">Silakan hubungi admin LPK untuk informasi ketersediaan dan proses booking talenta ini.</p>
                 </div>
                 
-                <a id="modalWaBtn" href="#" target="_blank" class="block w-full bg-emerald-600 hover:bg-emerald-500 text-white text-sm py-3 rounded-xl transition font-semibold text-center shadow-lg">
+                <a id="modalWaBtn" href="#" target="_blank" class="block w-full text-sm py-3 rounded-xl transition text-center btn-booking">
                     Hubungi / Booking via WhatsApp
                 </a>
             </div>
         </div>
     </div>
 
-<!-- Script Slider Cerdas (Tanpa Duplikasi Jika Data Sedikit) -->
+    <!-- Script Slider Cerdas (Tanpa Duplikasi Jika Data Sedikit) -->
     <script>
     document.addEventListener('DOMContentLoaded', function () {
         const slider = document.getElementById('pekerjaSlider');
@@ -534,10 +595,7 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
         function checkSliderOverflow() {
             if (!slider) return;
             
-            // Hitung kartu yang sedang tampil (tidak di-display: none oleh filter)
             const visibleCards = Array.from(slider.querySelectorAll('.pekerja-card')).filter(card => card.style.display !== 'none');
-            
-            // Cek apakah total lebar konten meluas melebihi lebar kontainer
             const isOverflowing = slider.scrollWidth > slider.clientWidth;
 
             if (isOverflowing && visibleCards.length > 1) {
@@ -545,7 +603,6 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
                 slider.classList.remove('justify-center');
                 slider.classList.add('justify-start');
             } else {
-                // Jika data sedikit / pas, matikan animasi geser & posisikan di tengah tanpa duplikasi
                 if (sliderControlWrapper) sliderControlWrapper.style.display = 'none';
                 if (scrollAnimationId) cancelAnimationFrame(scrollAnimationId);
                 slider.classList.remove('justify-start');
@@ -560,7 +617,6 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
 
                 if (isPlaying && isOverflowing && visibleCards.length > 1) {
                     slider.scrollLeft += 1.2;
-                    // Efek putar balik mulus ke awal jika sudah sampai ujung
                     if (slider.scrollLeft >= (slider.scrollWidth - slider.clientWidth)) {
                         slider.scrollLeft = 0;
                     }
@@ -593,15 +649,14 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
                 });
             }
 
-            // Fitur Filter Berdasarkan Jam Kerja
             filterButtons.forEach(btn => {
                 btn.addEventListener('click', function() {
                     filterButtons.forEach(b => {
-                        b.classList.remove('bg-indigo-600', 'text-white');
-                        b.classList.add('bg-white', 'text-slate-700', 'border', 'border-slate-200');
+                        b.style.backgroundColor = 'var(--p-light-gray)';
+                        b.style.color = 'var(--p-black)';
                     });
-                    this.classList.remove('bg-white', 'text-slate-700', 'border', 'border-slate-200');
-                    this.classList.add('bg-indigo-600', 'text-white');
+                    this.style.backgroundColor = 'var(--p-black)';
+                    this.style.color = 'var(--p-white)';
 
                     const filterValue = this.getAttribute('data-filter');
                     const cards = slider.querySelectorAll('.pekerja-card');
@@ -616,7 +671,7 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
                     });
 
                     slider.scrollLeft = 0;
-                    setTimeout(checkSliderOverflow, 50); // Evaluasi ulang setelah filter diklik
+                    setTimeout(checkSliderOverflow, 50);
                 });
             });
 
@@ -665,48 +720,46 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
     }
     </script>
 
-<!-- ================= SECTION PROGRAM LPK ================= -->
-    <section id="lpk" class="py-12 sm:py-16 bg-slate-50 border-y border-slate-200 overflow-hidden" data-aos="fade-up" data-aos-duration="1000">
+    <!-- ================= SECTION PROGRAM LPK (PINNED SECTION ON DESKTOP) ================= -->
+    <section id="lpk" class="py-12 sm:py-16 border-y overflow-x-clip" style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);" data-aos="fade-up" data-aos-duration="1000">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             
             <!-- Indikator Slide & Petunjuk Geser (Hanya tampil di Mobile) -->
             <div class="flex flex-col items-center justify-center mb-4 lg:hidden">
-                <span class="text-xs text-slate-500 bg-slate-200/80 px-3 py-1 rounded-full mb-2 inline-flex items-center gap-1">
+                <span class="text-xs font-bold px-3 py-1 rounded-full mb-2 inline-flex items-center gap-1 border txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">
                     👉 Geser atau tunggu untuk melihat info lainnya
                 </span>
-                <!-- Dot Indicators -->
                 <div class="flex space-x-2" id="sliderDots">
-                    <button type="button" onclick="scrollToSlide(0)" class="w-6 h-2 rounded-full bg-indigo-600 transition-all duration-300 dot-indicator cursor-pointer" aria-label="Slide 1"></button>
-                    <button type="button" onclick="scrollToSlide(1)" class="w-2 h-2 rounded-full bg-slate-300 transition-all duration-300 dot-indicator cursor-pointer" aria-label="Slide 2"></button>
+                    <button type="button" onclick="scrollToSlide(0)" class="w-6 h-2 rounded-full transition-all duration-300 dot-indicator cursor-pointer" style="background-color: var(--p-black);" aria-label="Slide 1"></button>
+                    <button type="button" onclick="scrollToSlide(1)" class="w-2 h-2 rounded-full transition-all duration-300 dot-indicator cursor-pointer" style="background-color: var(--p-white);" aria-label="Slide 2"></button>
                 </div>
             </div>
 
-            <!-- Container Slider Mobile / Grid Desktop -->
-            <div id="lpkSlider" class="flex lg:grid lg:grid-cols-2 gap-6 lg:gap-12 items-stretch overflow-x-auto lg:overflow-visible snap-x snap-mandatory scroll-smooth pb-4 lg:pb-0 scrollbar-none">
+            <!-- Container Slider Mobile / Pinned Grid Desktop -->
+            <div id="lpkSlider" class="flex lg:grid lg:grid-cols-2 gap-6 lg:gap-12 items-start overflow-x-auto lg:overflow-visible snap-x snap-mandatory scroll-smooth pb-4 lg:pb-0 scrollbar-none">
                 
                 <!-- SISI KANAN (Status Pendaftaran) - Ditempatkan PERTAMA di Mobile -->
-                <div class="w-full flex-shrink-0 snap-center lg:w-auto rounded-3xl p-8 text-white shadow-xl relative overflow-hidden bg-cover bg-center flex flex-col justify-between order-1 lg:order-2" style="background-image: url('assets/img/daftar.jpg');" data-aos="fade-left" data-aos-duration="1000">
-                    <div class="absolute inset-0 bg-indigo-950/80 backdrop-blur-[2px]"></div>
+                <div class="w-full flex-shrink-0 snap-center lg:w-auto rounded-3xl p-8 relative overflow-hidden bg-cover bg-center flex flex-col justify-between order-1 lg:order-2 min-h-[460px] border" style="background-image: url('assets/img/daftar.jpg'); color: var(--p-black); border-color: var(--p-white);" data-aos="fade-left" data-aos-duration="1000">
+                    <div class="absolute inset-0 backdrop-blur-[2px]" style="background-color: rgba(255, 255, 255, 0.92);"></div>
 
-                    <div class="relative z-10 flex flex-col h-full justify-between">
+                    <div class="relative z-10 flex flex-col h-full justify-between space-y-6">
                         <div>
                             <div class="flex justify-between items-center mb-2">
-                                <h3 class="text-2xl font-bold">Status Pendaftaran</h3>
-                                <!-- Badge berubah warna otomatis -->
-                                <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide <?php echo $is_aktif ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'; ?>">
+                                <h3 class="text-2xl font-extrabold txt-hitam">Status Pendaftaran</h3>
+                                <span class="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">
                                     <?php echo htmlspecialchars($status_teks); ?>
                                 </span>
                             </div>
 
-                            <div class="text-indigo-300 font-semibold text-sm mb-4">
+                            <div class="font-extrabold text-sm mb-4 txt-hitam">
                                 📢 <?php echo htmlspecialchars($gelombang); ?>
                             </div>
 
-                            <p class="text-indigo-200 text-sm mb-6">
+                            <p class="text-sm mb-6 font-medium txt-hitam">
                                 <?php echo $is_aktif ? 'Amankan kursi pelatihan Anda sekarang di LPK Bhakti Kencana Cianjur. Kuota kelas terbatas setiap sesinya.' : 'Mohon maaf, gelombang pendaftaran saat ini sedang ditutup. Silakan pantau informasi berkala.'; ?>
                             </p>
 
-                            <ul class="space-y-3 text-sm text-indigo-100 mb-6">
+                            <ul class="space-y-3 text-sm mb-6 font-semibold txt-hitam">
                                 <li>📍 <strong>Lokasi:</strong> <?php echo htmlspecialchars($lokasi); ?></li>
                                 <li>🎓 <strong>Program:</strong> <?php echo htmlspecialchars($program); ?></li>
                                 <li>📞 <strong>Hotline Panitia:</strong> <?php echo htmlspecialchars($telepon_panitia); ?></li>
@@ -717,23 +770,20 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
                         <div class="space-y-2 mt-4">
                             <div class="grid grid-cols-2 gap-2">
                                 <?php if ($is_aktif): ?>
-                                    <!-- Tombol Daftar Program -->
-                                    <a href="pendaftaran.php" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-4 py-2.5 rounded-xl shadow transition text-center text-xs sm:text-sm flex items-center justify-center">
+                                    <a href="pendaftaran.php" class="px-4 py-2.5 rounded-xl transition text-center text-xs sm:text-sm flex items-center justify-center btn-booking">
                                         Daftar Sekarang
                                     </a>
 
-                                    <!-- Tombol Login Peserta -->
-                                    <a href="https://lpkpbk.my.id/login-peserta.php" class="bg-white hover:bg-gray-100 text-indigo-600 border border-white font-medium px-4 py-2.5 rounded-xl shadow transition text-center text-xs sm:text-sm flex items-center justify-center">
+                                    <a href="https://lpkpbk.my.id/login-peserta.php" class="px-4 py-2.5 rounded-xl transition text-center text-xs sm:text-sm flex items-center justify-center btn-booking-abu">
                                         Sudah Punya Akun? Masuk
                                     </a>
                                 <?php else: ?>
-                                    <button disabled class="col-span-2 bg-slate-700 text-slate-400 font-medium px-4 py-2.5 rounded-xl cursor-not-allowed text-center text-xs sm:text-sm">
+                                    <button disabled class="col-span-2 font-extrabold px-4 py-2.5 rounded-xl cursor-not-allowed text-center text-xs sm:text-sm border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">
                                         Pendaftaran Ditutup Sementara
                                     </button>
                                 <?php endif; ?>
 
-                                <!-- Tombol Cek Data Peserta -->
-                                <button onclick="openCheckModal()" class="col-span-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2.5 rounded-xl shadow transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm">
+                                <button onclick="openCheckModal()" class="col-span-2 px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm btn-booking">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                                     </svg>
@@ -741,45 +791,43 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
                                 </button>
                             </div>
 
-                            <!-- Tombol Hubungi Panitia WhatsApp -->
                             <?php if ($is_aktif): ?>
-                                <a href="https://wa.me/<?php echo $formatted_phone; ?>?text=Halo,%20saya%20ingin%20tanya%20jadwal%20pendaftaran%20<?php echo urlencode($gelombang); ?>%20LPK%20Bhakti%20Kencana%20Cianjur" target="_blank" class="block text-center bg-white/10 hover:bg-white/20 border border-white/30 text-white font-medium py-2.5 rounded-xl transition text-xs sm:text-sm backdrop-blur-sm w-full">
+                                <a href="https://wa.me/<?php echo $formatted_phone; ?>?text=Halo,%20saya%20ingin%20tanya%20jadwal%20pendaftaran%20<?php echo urlencode($gelombang); ?>%20LPK%20Bhakti%20Kencana%20Cianjur" target="_blank" class="block text-center py-2.5 rounded-xl transition text-xs sm:text-sm w-full btn-booking">
                                     Hubungi Panitia Pendaftaran
                                 </a>
                             <?php endif; ?>
                         </div>
-
                     </div>
                 </div>
 
-                <!-- SISI KIRI (Informasi Program LPK) - Ditempatkan KEDUA di Mobile -->
-                <div class="w-full flex-shrink-0 snap-center lg:w-auto bg-white lg:bg-transparent p-6 lg:p-0 rounded-3xl lg:rounded-none shadow-sm lg:shadow-none border lg:border-0 border-slate-200 flex flex-col justify-between order-2 lg:order-1" data-aos="fade-right" data-aos-duration="1000">
+                <!-- SISI KIRI (Pinned Section Informasi Program LPK) - Ditempatkan KEDUA di Mobile -->
+                <div class="w-full flex-shrink-0 snap-center lg:w-auto lg:sticky lg:top-28 p-6 lg:p-6 rounded-3xl border flex flex-col justify-between order-2 lg:order-1" style="background-color: var(--p-white); border-color: var(--p-white);" data-aos="fade-right" data-aos-duration="1000">
                     <div>
-                        <span class="text-indigo-600 font-semibold text-sm uppercase tracking-wider bg-indigo-100 px-3 py-1 rounded-full">Pendidikan & Pelatihan</span>
-                        <h2 class="text-2xl sm:text-3xl font-bold tracking-tight mt-3 mb-6">Program LPK Bhakti Kencana Cianjur</h2>
-                        <p class="text-slate-600 leading-relaxed mb-6">
+                        <span class="font-extrabold text-sm uppercase tracking-wider px-3 py-1 rounded-full border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">Pendidikan & Pelatihan</span>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-3 mb-6 txt-hitam">Program LPK Bhakti Kencana Cianjur</h2>
+                        <p class="leading-relaxed mb-6 font-medium txt-hitam">
                             Kami mencetak tenaga kerja profesional, terampil, dan berakhlak mulia yang siap disalurkan ke dunia kerja formal maupun mandiri di bidang perawatan keluarga.
                         </p>
-                        <div class="space-y-4 mb-8">
+                        <div class="space-y-4 mb-4">
                             <div class="flex items-start space-x-3">
-                                <div class="bg-indigo-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mt-1 shadow-md">✓</div>
+                                <div class="rounded-full w-6 h-6 flex items-center justify-center text-xs font-extrabold mt-1 flex-shrink-0" style="background-color: var(--p-black); color: var(--p-white);">✓</div>
                                 <div>
-                                    <h4 class="font-bold text-slate-800">Kurikulum Berstandar Industri</h4>
-                                    <p class="text-sm text-slate-600">Materi praktik langsung dan teori terpadu sesuai kebutuhan pasar kerja saat ini.</p>
+                                    <h4 class="font-extrabold txt-hitam">Kurikulum Berstandar Industri</h4>
+                                    <p class="text-sm font-medium txt-hitam">Materi praktik langsung dan teori terpadu sesuai kebutuhan pasar kerja saat ini.</p>
                                 </div>
                             </div>
                             <div class="flex items-start space-x-3">
-                                <div class="bg-indigo-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mt-1 shadow-md">✓</div>
+                                <div class="rounded-full w-6 h-6 flex items-center justify-center text-xs font-extrabold mt-1 flex-shrink-0" style="background-color: var(--p-black); color: var(--p-white);">✓</div>
                                 <div>
-                                    <h4 class="font-bold text-slate-800">Sertifikasi Resmi</h4>
-                                    <p class="text-sm text-slate-600">Lulusan mendapatkan sertifikat resmi LPK yang diakui dan siap pakai.</p>
+                                    <h4 class="font-extrabold txt-hitam">Sertifikasi Resmi</h4>
+                                    <p class="text-sm font-medium txt-hitam">Lulusan mendapatkan sertifikat resmi LPK yang diakui dan siap pakai.</p>
                                 </div>
                             </div>
                             <div class="flex items-start space-x-3">
-                                <div class="bg-indigo-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mt-1 shadow-md">✓</div>
+                                <div class="rounded-full w-6 h-6 flex items-center justify-center text-xs font-extrabold mt-1 flex-shrink-0" style="background-color: var(--p-black); color: var(--p-white);">✓</div>
                                 <div>
-                                    <h4 class="font-bold text-slate-800">Penyaluran Kerja & Konsultasi</h4>
-                                    <p class="text-sm text-slate-600">Dukungan penuh penempatan kerja serta pendampingan karier bagi peserta didik.</p>
+                                    <h4 class="font-extrabold txt-hitam">Penyaluran Kerja & Konsultasi</h4>
+                                    <p class="text-sm font-medium txt-hitam">Dukungan penuh penempatan kerja serta pendampingan karier bagi peserta didik.</p>
                                 </div>
                             </div>
                         </div>
@@ -801,11 +849,13 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
             function updateDots(index) {
                 dots.forEach((dot, i) => {
                     if (i === index) {
-                        dot.classList.remove('w-2', 'bg-slate-300');
-                        dot.classList.add('w-6', 'bg-indigo-600');
+                        dot.classList.remove('w-2');
+                        dot.classList.add('w-6');
+                        dot.style.backgroundColor = 'var(--p-black)';
                     } else {
-                        dot.classList.remove('w-6', 'bg-indigo-600');
-                        dot.classList.add('w-2', 'bg-slate-300');
+                        dot.classList.remove('w-6');
+                        dot.classList.add('w-2');
+                        dot.style.backgroundColor = 'var(--p-white)';
                     }
                 });
             }
@@ -862,349 +912,325 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
         });
     </script>
 
-    <!-- CSS Utility -->
-    <style>
-        .scrollbar-none::-webkit-scrollbar {
-            display: none;
-        }
-        .scrollbar-none {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
-    </style>
-<!-- Modal Cek Data Peserta -->
-<div id="checkModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm hidden">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden transform transition-all">
-        <div class="bg-emerald-600 px-6 py-4 flex justify-between items-center text-white">
-            <h3 class="font-bold text-lg">Cek Status & Download Sertifikat</h3>
-            <button onclick="closeCheckModal()" class="text-white hover:text-slate-200 text-xl font-bold cursor-pointer">&times;</button>
-        </div>
-        
-        <div class="p-6 space-y-4">
-            <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1">Masukkan Nama Lengkap atau NIK</label>
-                <div class="flex gap-2">
-                    <input type="text" id="keyword" placeholder="Contoh: Kori / 320307..." class="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                    <button onclick="searchData()" id="searchBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-5 py-2.5 rounded-xl transition cursor-pointer">Cari</button>
-                </div>
+    <!-- Modal Cek Data Peserta -->
+    <div id="checkModal" class="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm hidden" style="background-color: rgba(17, 17, 17, 0.55);">
+        <div class="rounded-2xl w-full max-w-lg mx-4 overflow-hidden transform transition-all border" style="background-color: var(--p-white); border-color: var(--p-light-gray);">
+            <div class="px-6 py-4 flex justify-between items-center border-b txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">
+                <h3 class="font-extrabold text-lg">Cek Status & Download Sertifikat</h3>
+                <button onclick="closeCheckModal()" class="hover:opacity-75 text-xl font-bold cursor-pointer">&times;</button>
             </div>
+            
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-extrabold mb-1 txt-hitam">Masukkan Nama Lengkap atau NIK</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="keyword" placeholder="Contoh: Kori / 320307..." class="w-full px-4 py-2.5 border rounded-xl focus:outline-none font-medium txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">
+                        <button onclick="searchData()" id="searchBtn" class="px-5 py-2.5 rounded-xl transition cursor-pointer btn-booking">Cari</button>
+                    </div>
+                </div>
 
-            <div id="resultContainer" class="hidden mt-4 border-t border-slate-200 pt-4 max-h-80 overflow-y-auto"></div>
+                <div id="resultContainer" class="hidden mt-4 border-t pt-4 max-h-80 overflow-y-auto" style="border-color: var(--p-light-gray);"></div>
+            </div>
         </div>
     </div>
-</div>
 
-<!-- Script Modal & AJAX Pencarian dengan Animasi Download 0-100% dan Tombol Enter -->
-<script>
-    function openCheckModal() { 
-        document.getElementById('checkModal').classList.remove('hidden'); 
-        // Fokuskan kursor ke input pencarian saat modal dibuka
-        setTimeout(() => {
-            const inputKeyword = document.getElementById('keyword');
-            if (inputKeyword) inputKeyword.focus();
-        }, 100);
-    }
-
-    function closeCheckModal() {
-        document.getElementById('checkModal').classList.add('hidden');
-        document.getElementById('resultContainer').classList.add('hidden');
-        document.getElementById('keyword').value = '';
-    }
-
-    function searchData() {
-        const keywordInput = document.getElementById('keyword');
-        if (!keywordInput) return;
-        
-        const keyword = keywordInput.value.trim();
-        const resultContainer = document.getElementById('resultContainer');
-        
-        if (!keyword) {
-            alert('Silakan masukkan Nama atau NIK terlebih dahulu!');
-            return;
+    <!-- Script Modal & AJAX Pencarian dengan Animasi Download 0-100% dan Tombol Enter -->
+    <script>
+        function openCheckModal() { 
+            document.getElementById('checkModal').classList.remove('hidden'); 
+            setTimeout(() => {
+                const inputKeyword = document.getElementById('keyword');
+                if (inputKeyword) inputKeyword.focus();
+            }, 100);
         }
 
-        resultContainer.innerHTML = '<p class="text-center text-slate-500 py-4">Mencari data...</p>';
-        resultContainer.classList.remove('hidden');
-
-        fetch('?ajax_cari=1&keyword=' + encodeURIComponent(keyword))
-            .then(response => response.json())
-            .then(data => {
-                if (data.status === 'success') {
-                    let html = '';
-                    data.data.forEach((item, index) => {
-                        let downloadButton = '';
-                        
-                        // Validasi ketat memastikan kolom 'sertifikat' terisi nama file/path yang valid
-                        if (item.sertifikat && item.sertifikat.trim() !== "" && item.sertifikat !== "null" && item.sertifikat !== "-") {
-                            downloadButton = `
-                                <div class="mt-3 pt-3 border-t border-slate-200">
-                                    <button type="button" id="dl-btn-${index}" onclick="triggerDownload(this, 'assets/uploads/${item.sertifikat}')" class="relative overflow-hidden w-full sm:w-auto inline-flex items-center justify-center space-x-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition shadow-sm cursor-pointer">
-                                        <span id="dl-progress-${index}" class="absolute left-0 top-0 bottom-0 bg-sky-800 w-0 transition-all duration-150 z-0"></span>
-                                        <span id="dl-text-${index}" class="relative z-10 inline-flex items-center space-x-1.5">
-                                            <span>🏆</span>
-                                            <span>Download Sertifikat</span>
-                                        </span>
-                                    </button>
-                                </div>
-                            `;
-                        } else {
-                            downloadButton = `
-                                <div class="mt-3 pt-3 border-t border-slate-200">
-                                    <span class="text-xs text-amber-600 font-medium">⚠️ Sertifikat belum diterbitkan / diunggah admin.</span>
-                                </div>
-                            `;
-                        }
-
-                        html += `
-                            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 mb-3">
-                                <div class="flex justify-between items-center">
-                                    <span class="font-bold text-slate-800">${item.nama_lengkap}</span>
-                                    <span class="px-3 py-1 bg-indigo-100 text-indigo-800 text-xs font-semibold rounded-full">${item.status}</span>
-                                </div>
-                                <div class="text-sm text-slate-600 space-y-1">
-                                    <p><strong>NIK:</strong> ${item.nik || '-'}</p>
-                                    <p><strong>Telepon:</strong> ${item.telepon}</p>
-                                    <p><strong>Program:</strong> ${item.program_pilihan}</p>
-                                    <p><strong>Tanggal Daftar:</strong> ${item.tanggal_daftar}</p>
-                                </div>
-                                ${downloadButton}
-                            </div>
-                        `;
-                    });
-                    resultContainer.innerHTML = html;
-                } else {
-                    resultContainer.innerHTML = `<div class="text-center text-red-500 py-4 font-medium">${data.message}</div>`;
-                }
-            })
-            .catch(error => {
-                resultContainer.innerHTML = `<div class="text-center text-red-500 py-4">Terjadi kesalahan pada server.</div>`;
-            });
-    }
-
-    function triggerDownload(buttonElement, fileUrl) {
-        if (buttonElement.classList.contains('downloading') || buttonElement.classList.contains('completed')) {
-            return;
+        function closeCheckModal() {
+            document.getElementById('checkModal').classList.add('hidden');
+            document.getElementById('resultContainer').classList.add('hidden');
+            document.getElementById('keyword').value = '';
         }
-        buttonElement.classList.add('downloading');
 
-        const btnId = buttonElement.id.replace('dl-btn-', '');
-        const progressBar = document.getElementById(`dl-progress-${btnId}`);
-        const textLabel = document.getElementById(`dl-text-${btnId}`);
-
-        if (!progressBar || !textLabel) return;
-
-        let progress = 0;
-        const totalDuration = 1500;
-        const intervalTime = 30;
-        const increment = (100 / (totalDuration / intervalTime));
-
-        const downloadTimer = setInterval(() => {
-            progress += increment;
+        function searchData() {
+            const keywordInput = document.getElementById('keyword');
+            if (!keywordInput) return;
             
-            if (progress >= 100) {
-                progress = 100;
-                clearInterval(downloadTimer);
-
-                progressBar.style.width = '100%';
-                progressBar.className = "absolute left-0 top-0 bottom-0 bg-sky-700 w-full transition-all duration-300 z-0";
-                textLabel.innerHTML = `<span>✅</span><span>Unduhan Selesai!</span>`;
-                buttonElement.classList.remove('downloading');
-                buttonElement.classList.add('completed');
-
-                const hiddenAnchor = document.createElement('a');
-                hiddenAnchor.href = fileUrl;
-                hiddenAnchor.download = '';
-                document.body.appendChild(hiddenAnchor);
-                hiddenAnchor.click();
-                document.body.removeChild(hiddenAnchor);
-
-                setTimeout(() => {
-                    progressBar.style.width = '0%';
-                    progressBar.className = "absolute left-0 top-0 bottom-0 bg-sky-800 w-0 transition-all duration-150 z-0";
-                    textLabel.innerHTML = `<span>🏆</span><span>Download Sertifikat</span>`;
-                    buttonElement.classList.remove('completed');
-                }, 3000);
-
-            } else {
-                progressBar.style.width = progress + '%';
-                const currentPercent = Math.floor(progress);
-                textLabel.innerHTML = `<span>⏳</span><span>Mengunduh... (${currentPercent}%)</span>`;
+            const keyword = keywordInput.value.trim();
+            const resultContainer = document.getElementById('resultContainer');
+            
+            if (!keyword) {
+                alert('Silakan masukkan Nama atau NIK terlebih dahulu!');
+                return;
             }
-        }, intervalTime);
-    }
 
-    // Event Listener tambahan agar pencarian bisa dipicu dengan menekan tombol "Enter" pada input NIK/Nama
-    document.addEventListener("DOMContentLoaded", function() {
-        const inputKeyword = document.getElementById('keyword');
-        if (inputKeyword) {
-            inputKeyword.addEventListener("keypress", function(event) {
-                if (event.key === "Enter") {
-                    event.preventDefault();
-                    searchData();
-                }
-            });
+            resultContainer.innerHTML = '<p class="text-center py-4 font-extrabold txt-hitam">Mencari data...</p>';
+            resultContainer.classList.remove('hidden');
+
+            fetch('?ajax_cari=1&keyword=' + encodeURIComponent(keyword))
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        let html = '';
+                        data.data.forEach((item, index) => {
+                            let downloadButton = '';
+                            
+                            if (item.sertifikat && item.sertifikat.trim() !== "" && item.sertifikat !== "null" && item.sertifikat !== "-") {
+                                downloadButton = `
+                                    <div class="mt-3 pt-3 border-t" style="border-color: var(--p-light-gray);">
+                                        <button type="button" id="dl-btn-${index}" onclick="triggerDownload(this, 'assets/uploads/${item.sertifikat}')" class="relative overflow-hidden w-full sm:w-auto inline-flex items-center justify-center space-x-2 text-xs px-5 py-2.5 rounded-xl transition cursor-pointer btn-booking">
+                                            <span id="dl-progress-${index}" class="absolute left-0 top-0 bottom-0 w-0 transition-all duration-150 z-0" style="background-color: var(--p-light-gray);"></span>
+                                            <span id="dl-text-${index}" class="relative z-10 inline-flex items-center space-x-1.5">
+                                                <span>🏆</span>
+                                                <span>Download Sertifikat</span>
+                                            </span>
+                                        </button>
+                                    </div>
+                                `;
+                            } else {
+                                downloadButton = `
+                                    <div class="mt-3 pt-3 border-t" style="border-color: var(--p-light-gray);">
+                                        <span class="text-xs font-extrabold txt-hitam">⚠️ Sertifikat belum diterbitkan / diunggah admin.</span>
+                                    </div>
+                                `;
+                            }
+
+                            html += `
+                                <div class="p-4 rounded-xl border space-y-2 mb-3" style="background-color: var(--p-light-gray); border-color: var(--p-black);">
+                                    <div class="flex justify-between items-center">
+                                        <span class="font-extrabold txt-hitam">${item.nama_lengkap}</span>
+                                        <span class="px-3 py-1 text-xs font-extrabold rounded-full" style="background-color: var(--p-black); color: var(--p-white);">${item.status}</span>
+                                    </div>
+                                    <div class="text-sm space-y-1 font-semibold txt-hitam">
+                                        <p><strong>NIK:</strong> ${item.nik || '-'}</p>
+                                        <p><strong>Telepon:</strong> ${item.telepon}</p>
+                                        <p><strong>Program:</strong> ${item.program_pilihan}</p>
+                                        <p><strong>Tanggal Daftar:</strong> ${item.tanggal_daftar}</p>
+                                    </div>
+                                    ${downloadButton}
+                                </div>
+                            `;
+                        });
+                        resultContainer.innerHTML = html;
+                    } else {
+                        resultContainer.innerHTML = `<div class="text-center py-4 font-extrabold txt-hitam">${data.message}</div>`;
+                    }
+                })
+                .catch(error => {
+                    resultContainer.innerHTML = `<div class="text-center py-4 font-extrabold txt-hitam">Terjadi kesalahan pada server.</div>`;
+                });
         }
-    });
-</script>
+
+        function triggerDownload(buttonElement, fileUrl) {
+            if (buttonElement.classList.contains('downloading') || buttonElement.classList.contains('completed')) {
+                return;
+            }
+            buttonElement.classList.add('downloading');
+
+            const btnId = buttonElement.id.replace('dl-btn-', '');
+            const progressBar = document.getElementById(`dl-progress-${btnId}`);
+            const textLabel = document.getElementById(`dl-text-${btnId}`);
+
+            if (!progressBar || !textLabel) return;
+
+            let progress = 0;
+            const totalDuration = 1500;
+            const intervalTime = 30;
+            const increment = (100 / (totalDuration / intervalTime));
+
+            const downloadTimer = setInterval(() => {
+                progress += increment;
+                
+                if (progress >= 100) {
+                    progress = 100;
+                    clearInterval(downloadTimer);
+
+                    progressBar.style.width = '100%';
+                    progressBar.className = "absolute left-0 top-0 bottom-0 w-full transition-all duration-300 z-0";
+                    progressBar.style.backgroundColor = "var(--p-light-gray)";
+                    textLabel.innerHTML = `<span>✅</span><span>Unduhan Selesai!</span>`;
+                    buttonElement.classList.remove('downloading');
+                    buttonElement.classList.add('completed');
+
+                    const hiddenAnchor = document.createElement('a');
+                    hiddenAnchor.href = fileUrl;
+                    hiddenAnchor.download = '';
+                    document.body.appendChild(hiddenAnchor);
+                    hiddenAnchor.click();
+                    document.body.removeChild(hiddenAnchor);
+
+                    setTimeout(() => {
+                        progressBar.style.width = '0%';
+                        progressBar.className = "absolute left-0 top-0 bottom-0 w-0 transition-all duration-150 z-0";
+                        textLabel.innerHTML = `<span>🏆</span><span>Download Sertifikat</span>`;
+                        buttonElement.classList.remove('completed');
+                    }, 3000);
+
+                } else {
+                    progressBar.style.width = progress + '%';
+                    const currentPercent = Math.floor(progress);
+                    textLabel.innerHTML = `<span>⏳</span><span>Mengunduh... (${currentPercent}%)</span>`;
+                }
+            }, intervalTime);
+        }
+
+        document.addEventListener("DOMContentLoaded", function() {
+            const inputKeyword = document.getElementById('keyword');
+            if (inputKeyword) {
+                inputKeyword.addEventListener("keypress", function(event) {
+                    if (event.key === "Enter") {
+                        event.preventDefault();
+                        searchData();
+                    }
+                });
+            }
+        });
+    </script>
 
     <!-- ================= SECTION KEUNGGULAN ================= -->
-    <section id="keunggulan" class="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-hidden bg-slate-50/50" data-aos="fade-up" data-aos-duration="1000">
+    <section id="keunggulan" class="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-hidden" style="background-color: var(--p-white);" data-aos="fade-up" data-aos-duration="1000">
         <div class="text-center max-w-2xl mx-auto mb-16" data-aos="fade-down" data-aos-duration="800">
-            <span class="text-indigo-600 font-semibold text-xs uppercase tracking-wider bg-indigo-50 px-3.5 py-1.5 rounded-full border border-indigo-100/50">Mengapa Memilih Kami</span>
-            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 mt-3 mb-4">Keunggulan LPK Bhakti Kencana</h2>
-            <p class="text-slate-600 text-sm sm:text-base">Komitmen kami dalam memberikan standar pelayanan dan pelatihan terbaik bagi masyarakat Cianjur dan sekitarnya.</p>
+            <span class="font-extrabold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-full border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">Mengapa Memilih Kami</span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-3 mb-4 txt-hitam">Keunggulan LPK Bhakti Kencana</h2>
+            <p class="text-sm sm:text-base font-medium txt-hitam">Komitmen kami dalam memberikan standar pelayanan dan pelatihan terbaik bagi masyarakat Cianjur dan sekitarnya.</p>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
-            <div data-aos="zoom-in" data-aos-delay="100" class="bg-white p-8 rounded-2xl shadow-sm border border-slate-100 text-center hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 group">
-                <div class="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-6 group-hover:bg-indigo-600 group-hover:text-white transition-colors duration-300 shadow-inner">🛡️</div>
-                <h3 class="text-base font-bold text-slate-900 mb-2">Resmi & Tersertifikasi</h3>
-                <p class="text-slate-600 text-xs sm:text-sm leading-relaxed">Lembaga berbadan hukum resmi dengan instruktur berpengalaman dan kurikulum tervalidasi.</p>
+            <div data-aos="zoom-in" data-aos-delay="100" class="p-8 rounded-2xl border text-center hover:-translate-y-1.5 transition-all duration-300 group" style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);">
+                <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-6 transition-colors duration-300 border txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">🛡️</div>
+                <h3 class="text-base font-extrabold mb-2 txt-hitam">Resmi & Tersertifikasi</h3>
+                <p class="text-xs sm:text-sm leading-relaxed font-medium txt-hitam">Lembaga berbadan hukum resmi dengan instruktur berpengalaman dan kurikulum tervalidasi.</p>
             </div>
 
-            <div data-aos="zoom-in" data-aos-delay="200" class="bg-white p-8 rounded-2xl shadow-sm border border-slate-100 text-center hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 group">
-                <div class="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-6 group-hover:bg-emerald-600 group-hover:text-white transition-colors duration-300 shadow-inner">🤝</div>
-                <h3 class="text-base font-bold text-slate-900 mb-2">Terpercaya & Beretika</h3>
-                <p class="text-slate-600 text-xs sm:text-sm leading-relaxed">Pengasuh dan perawat melalui proses seleksi ketat dengan menjunjung tinggi nilai moral dan empati.</p>
+            <div data-aos="zoom-in" data-aos-delay="200" class="p-8 rounded-2xl border text-center hover:-translate-y-1.5 transition-all duration-300 group" style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);">
+                <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-6 transition-colors duration-300 border txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">🤝</div>
+                <h3 class="text-base font-extrabold mb-2 txt-hitam">Terpercaya & Beretika</h3>
+                <p class="text-xs sm:text-sm leading-relaxed font-medium txt-hitam">Pengasuh dan perawat melalui proses seleksi ketat dengan menjunjung tinggi nilai moral dan empati.</p>
             </div>
 
-            <div data-aos="zoom-in" data-aos-delay="300" class="bg-white p-8 rounded-2xl shadow-sm border border-slate-100 text-center hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 group">
-                <div class="w-14 h-14 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-6 group-hover:bg-sky-600 group-hover:text-white transition-colors duration-300 shadow-inner">💬</div>
-                <h3 class="text-base font-bold text-slate-900 mb-2">Konsultasi 24 Jam</h3>
-                <p class="text-slate-600 text-xs sm:text-sm leading-relaxed">Dilengkapi Asisten AI CIKA dan Admin tanggap darurat yang siap membantu kapan saja.</p>
+            <div data-aos="zoom-in" data-aos-delay="300" class="p-8 rounded-2xl border text-center hover:-translate-y-1.5 transition-all duration-300 group" style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);">
+                <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-6 transition-colors duration-300 border txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">💬</div>
+                <h3 class="text-base font-extrabold mb-2 txt-hitam">Konsultasi 24 Jam</h3>
+                <p class="text-xs sm:text-sm leading-relaxed font-medium txt-hitam">Dilengkapi Asisten AI CIKA dan Admin tanggap darurat yang siap membantu kapan saja.</p>
             </div>
 
-            <div data-aos="zoom-in" data-aos-delay="400" class="bg-white p-8 rounded-2xl shadow-sm border border-slate-100 text-center hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 group">
-                <div class="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-6 group-hover:bg-amber-600 group-hover:text-white transition-colors duration-300 shadow-inner">⭐</div>
-                <h3 class="text-base font-bold text-slate-900 mb-2">Garansi & Keamanan</h3>
-                <p class="text-slate-600 text-xs sm:text-sm leading-relaxed">Proses administrasi transparan, aman, serta memiliki pendampingan penuh bagi klien maupun pekerja.</p>
+            <div data-aos="zoom-in" data-aos-delay="400" class="p-8 rounded-2xl border text-center hover:-translate-y-1.5 transition-all duration-300 group" style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);">
+                <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-6 transition-colors duration-300 border txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">⭐</div>
+                <h3 class="text-base font-extrabold mb-2 txt-hitam">Garansi & Keamanan</h3>
+                <p class="text-xs sm:text-sm leading-relaxed font-medium txt-hitam">Proses administrasi transparan, aman, serta memiliki pendampingan penuh bagi klien maupun pekerja.</p>
             </div>
         </div>
     </section>
 
-<!-- ================= SECTION TESTIMONI ================= -->
-<section id="testimoni" class="py-20 bg-slate-50 overflow-hidden" data-aos="fade-up" data-aos-duration="1000">
-    <div class="text-center max-w-2xl mx-auto mb-14 px-4" data-aos="fade-down" data-aos-duration="800">
-        <span class="text-indigo-600 font-semibold text-xs uppercase tracking-wider bg-indigo-50 px-3.5 py-1.5 rounded-full border border-indigo-100/50">Testimoni & Ulasan</span>
-        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 mt-3 mb-4">Apa Kata Keluarga di Cianjur Tentang Kami?</h2>
-        <p class="text-slate-600 text-sm sm:text-base mb-6">Kepuasan dan kenyamanan Anda adalah prioritas utama pelayanan LPK Bhakti Kencana.</p>
-        
-        <!-- Tombol untuk memunculkan Popup Form Testimoni Warga -->
-        <button onclick="openPublicTestiModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold px-6 py-3 rounded-xl shadow-md transition inline-flex items-center gap-2 cursor-pointer">
-            <span>✍️ Tulis Testimoni Anda</span>
-        </button>
-    </div>
+    <!-- ================= SECTION TESTIMONI ================= -->
+    <section id="testimoni" class="py-20 overflow-hidden border-y" style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);" data-aos="fade-up" data-aos-duration="1000">
+        <div class="text-center max-w-2xl mx-auto mb-14 px-4" data-aos="fade-down" data-aos-duration="800">
+            <span class="font-extrabold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-full border txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">Testimoni & Ulasan</span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-3 mb-4 txt-hitam">Apa Kata Keluarga di Cianjur Tentang Kami?</h2>
+            <p class="text-sm sm:text-base mb-6 font-medium txt-hitam">Kepuasan dan kenyamanan Anda adalah prioritas utama pelayanan LPK Bhakti Kencana.</p>
+            
+            <button onclick="openPublicTestiModal()" class="text-xs sm:text-sm px-6 py-3 rounded-xl transition inline-flex items-center gap-2 cursor-pointer btn-booking">
+                <span>✍️ Tulis Testimoni Anda</span>
+            </button>
+        </div>
 
-    <div class="relative w-full overflow-hidden">
-        <div class="absolute left-0 top-0 bottom-0 w-16 sm:w-24 bg-gradient-to-r from-slate-50 to-transparent z-10 pointer-events-none"></div>
-        <div class="absolute right-0 top-0 bottom-0 w-16 sm:w-24 bg-gradient-to-l from-slate-50 to-transparent z-10 pointer-events-none"></div>
+        <div class="relative w-full overflow-hidden">
+            <div class="absolute left-0 top-0 bottom-0 w-16 sm:w-24 z-10 pointer-events-none" style="background: linear-gradient(to right, var(--p-light-gray), transparent);"></div>
+            <div class="absolute right-0 top-0 bottom-0 w-16 sm:w-24 z-10 pointer-events-none" style="background: linear-gradient(to left, var(--p-light-gray), transparent);"></div>
 
-        <div id="testimonial-track" class="flex space-x-6 py-4 px-4 w-max hover:[animation-play-state:paused]" style="animation: scrollMarquee 40s linear infinite;">
-            <?php
-            // Ambil data testimoni yang aktif dari database
-            $query_testi = "SELECT * FROM testimoni WHERE status = 'Aktif' ORDER BY id DESC";
-            $result_public_testi = $conn->query($query_testi);
+            <div id="testimonial-track" class="flex space-x-6 py-4 px-4 w-max hover:[animation-play-state:paused]" style="animation: scrollMarquee 40s linear infinite;">
+                <?php
+                // Ambil data testimoni yang aktif dari database
+                $query_testi = "SELECT * FROM testimoni WHERE status = 'Aktif' ORDER BY id DESC";
+                $result_public_testi = $conn->query($query_testi);
 
-            if ($result_public_testi && $result_public_testi->num_rows > 0):
-                while ($t = $result_public_testi->fetch_assoc()):
-                    // Cek foto (jika upload lokal ada di assets/uploads/, jika kosong pakai Unsplash default)
-                    $foto_path = !empty($t['foto']) ? 'assets/uploads/' . $t['foto'] : 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop&crop=faces';
-            ?>
-                <!-- Item Testimoni Dinamis -->
-                <div class="w-[320px] sm:w-[360px] bg-white p-7 rounded-2xl shadow-sm border border-slate-200/80 flex flex-col justify-between flex-shrink-0">
-                    <div>
-                        <div class="flex text-amber-400 text-sm mb-3 space-x-0.5">
-                            <?php for($i=0; $i < $t['rating']; $i++): ?><span>★</span><?php endfor; ?>
-                        </div>
-                        <p class="text-slate-600 text-sm leading-relaxed italic mb-6">"<?= htmlspecialchars($t['pesan']); ?>"</p>
-                    </div>
-                    <div class="flex items-center space-x-3 pt-4 border-t border-slate-100">
-                        <img src="<?= htmlspecialchars($foto_path); ?>" alt="<?= htmlspecialchars($t['nama']); ?>" class="w-11 h-11 rounded-full object-cover border-2 border-indigo-100">
+                if ($result_public_testi && $result_public_testi->num_rows > 0):
+                    while ($t = $result_public_testi->fetch_assoc()):
+                        $foto_path = !empty($t['foto']) ? 'assets/uploads/' . $t['foto'] : 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop&crop=faces';
+                ?>
+                    <div class="w-[320px] sm:w-[360px] p-7 rounded-2xl border flex flex-col justify-between flex-shrink-0" style="background-color: var(--p-white); border-color: var(--p-white);">
                         <div>
-                            <h4 class="font-bold text-slate-900 text-sm"><?= htmlspecialchars($t['nama']); ?></h4>
-                            <span class="text-xs text-slate-500"><?= htmlspecialchars($t['pekerjaan_lokasi']); ?></span>
+                            <div class="flex text-sm mb-3 space-x-0.5 font-extrabold txt-hitam">
+                                <?php for($i=0; $i < $t['rating']; $i++): ?><span>★</span><?php endfor; ?>
+                            </div>
+                            <p class="text-sm leading-relaxed italic mb-6 font-medium txt-hitam">"<?= htmlspecialchars($t['pesan']); ?>"</p>
+                        </div>
+                        <div class="flex items-center space-x-3 pt-4 border-t" style="border-color: var(--p-light-gray);">
+                            <img src="<?= htmlspecialchars($foto_path); ?>" alt="<?= htmlspecialchars($t['nama']); ?>" class="w-11 h-11 rounded-full object-cover border" style="border-color: var(--p-black);">
+                            <div>
+                                <h4 class="font-extrabold text-sm txt-hitam"><?= htmlspecialchars($t['nama']); ?></h4>
+                                <span class="text-xs font-semibold txt-hitam"><?= htmlspecialchars($t['pekerjaan_lokasi']); ?></span>
+                            </div>
                         </div>
                     </div>
+                <?php 
+                    endwhile; 
+                else:
+                ?>
+                    <p class="text-center py-4 font-bold txt-hitam">Belum ada ulasan testimoni yang tersedia.</p>
+                <?php endif; ?>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= MODAL POPUP FORM TESTIMONI WARGA ================= -->
+    <div id="publicTestiModal" class="fixed inset-0 z-50 hidden backdrop-blur-sm flex items-center justify-center p-4" style="background-color: rgba(17, 17, 17, 0.55);">
+        <div class="rounded-3xl max-w-lg w-full overflow-hidden border" style="background-color: var(--p-white); border-color: var(--p-light-gray);" onclick="event.stopPropagation()">
+            <div class="px-6 py-4 flex justify-between items-center border-b txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">
+                <h3 class="font-extrabold text-lg">Kirim Ulasan / Testimoni Anda</h3>
+                <button onclick="closePublicTestiModal()" class="text-xl font-bold cursor-pointer hover:opacity-75">&times;</button>
+            </div>
+            
+            <form action="proses_testimoni.php" method="POST" enctype="multipart/form-data" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+                <div>
+                    <label class="block text-xs font-extrabold mb-1 txt-hitam">Nama Lengkap *</label>
+                    <input type="text" name="nama" required class="w-full border rounded-xl px-4 py-2.5 text-sm focus:outline-none font-medium txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);" placeholder="Contoh: Ibu Siti Nurhaliza">
                 </div>
-            <?php 
-                endwhile; 
-            else:
-            ?>
-                <p class="text-center text-slate-400 py-4">Belum ada ulasan testimoni yang tersedia.</p>
-            <?php endif; ?>
+
+                <div>
+                    <label class="block text-xs font-extrabold mb-1 txt-hitam">Pekerjaan / Wilayah Domisili *</label>
+                    <input type="text" name="pekerjaan_lokasi" required class="w-full border rounded-xl px-4 py-2.5 text-sm focus:outline-none font-medium txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);" placeholder="Contoh: Warga Karangtengah, Cianjur">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-extrabold mb-1 txt-hitam">Rating Kepuasan *</label>
+                        <select name="rating" required class="w-full border rounded-xl px-4 py-2.5 text-sm focus:outline-none font-bold txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">
+                            <option value="5">★★★★★ (5 Bintang - Sangat Baik)</option>
+                            <option value="4">★★★★☆ (4 Bintang - Baik)</option>
+                            <option value="3">★★★☆☆ (3 Bintang - Cukup)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-extrabold mb-1 txt-hitam">Foto Profil / Wajah (Opsional)</label>
+                        <input type="file" name="foto" accept="image/*" class="w-full border rounded-xl px-3 py-1.5 text-xs font-semibold txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-extrabold mb-1 txt-hitam">Pesan / Kesannya *</label>
+                    <textarea name="pesan" rows="3" required class="w-full border rounded-xl px-4 py-2.5 text-sm focus:outline-none font-medium txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);" placeholder="Ceritakan pengalaman Anda menggunakan layanan LPK Bhakti Kencana..."></textarea>
+                </div>
+
+                <button type="submit" name="kirim_testimoni" class="w-full py-3 rounded-xl transition text-sm cursor-pointer btn-booking">Kirim Ulasan Sekarang</button>
+            </form>
         </div>
     </div>
-</section>
 
-<!-- ================= MODAL POPUP FORM TESTIMONI WARGA ================= -->
-<div id="publicTestiModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
-        <div class="bg-indigo-600 px-6 py-4 flex justify-between items-center text-white">
-            <h3 class="font-bold text-lg">Kirim Ulasan / Testimoni Anda</h3>
-            <button onclick="closePublicTestiModal()" class="text-white text-xl font-bold cursor-pointer">&times;</button>
-        </div>
-        
-        <!-- Form mengirim testimoni publik (bisa diarahkan ke file proses khusus atau langsung ke logika backend) -->
-        <form action="proses_testimoni.php" method="POST" enctype="multipart/form-data" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
-            <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
-                <input type="text" name="nama" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Contoh: Ibu Siti Nurhaliza">
-            </div>
+    <!-- SCRIPT PENDUKUNG MODAL TESTIMONI -->
+    <script>
+        const publicModal = document.getElementById('publicTestiModal');
 
-            <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Pekerjaan / Wilayah Domisili *</label>
-                <input type="text" name="pekerjaan_lokasi" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Contoh: Warga Karangtengah, Cianjur">
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Rating Kepuasan *</label>
-                    <select name="rating" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        <option value="5">★★★★★ (5 Bintang - Sangat Baik)</option>
-                        <option value="4">★★★★☆ (4 Bintang - Baik)</option>
-                        <option value="3">★★★☆☆ (3 Bintang - Cukup)</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Foto Profil / Wajah (Opsional)</label>
-                    <input type="file" name="foto" accept="image/*" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs">
-                </div>
-            </div>
-
-            <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Pesan / Kesannya *</label>
-                <textarea name="pesan" rows="3" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Ceritakan pengalaman Anda menggunakan layanan LPK Bhakti Kencana..."></textarea>
-            </div>
-
-            <button type="submit" name="kirim_testimoni" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 rounded-xl transition text-sm cursor-pointer shadow-sm">Kirim Ulasan Sekarang</button>
-        </form>
-    </div>
-</div>
-
-<!-- SCRIPT PENDUKUNG MODAL TESTIMONI -->
-<script>
-    const publicModal = document.getElementById('publicTestiModal');
-
-    function openPublicTestiModal() {
-        if(publicModal) {
-            publicModal.classList.remove('hidden');
+        function openPublicTestiModal() {
+            if(publicModal) {
+                publicModal.classList.remove('hidden');
+            }
         }
-    }
 
-    function closePublicTestiModal() {
-        if(publicModal) {
-            publicModal.classList.add('hidden');
+        function closePublicTestiModal() {
+            if(publicModal) {
+                publicModal.classList.add('hidden');
+            }
         }
-    }
-</script>
-
-    <style>
-        @keyframes scrollMarquee {
-            0% { transform: translateX(0); }
-            100% { transform: translateX(-50%); }
-        }
-        #testimonial-track { display: flex; width: max-content; }
-    </style>
+    </script>
 
     <script>
         document.addEventListener("DOMContentLoaded", function() {
@@ -1217,17 +1243,17 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
     
     <!-- ================= PETA PERSEBARAN PELANGGAN ================= -->
     <section class="py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" data-aos="fade-up" data-aos-duration="1000">
-        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6">
+        <div class="border rounded-2xl p-6" style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
                 <div>
-                    <h2 class="text-base font-bold text-slate-900">🗺️ Peta Persebaran Pelanggan</h2>
-                    <p class="text-xs text-slate-500">Visualisasi titik lokasi persebaran klien/pelanggan di seluruh wilayah.</p>
+                    <h2 class="text-base font-extrabold txt-hitam">🗺️ Peta Persebaran Pelanggan</h2>
+                    <p class="text-xs font-medium txt-hitam">Visualisasi titik lokasi persebaran klien/pelanggan di seluruh wilayah.</p>
                 </div>
-                <div class="text-xs font-semibold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-lg">
+                <div class="text-xs font-extrabold px-3 py-1 rounded-lg border txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">
                     Total Titik Terpetakan: <?php echo count($pelanggan_markers); ?> Lokasi
                 </div>
             </div>
-            <div id="dashboardPersebaranMap" class="w-full h-96 rounded-xl border border-slate-300 z-10 shadow-inner"></div>
+            <div id="dashboardPersebaranMap" class="w-full h-96 rounded-xl border z-10" style="border-color: var(--p-white);"></div>
         </div>
     </section>
 
@@ -1235,7 +1261,7 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script>
     document.addEventListener("DOMContentLoaded", function() {
-        const dashboardMap = L.map('dashboardPersebaranMap').setView([-6.8244, 107.1415], 10); // Default Cianjur
+        const dashboardMap = L.map('dashboardPersebaranMap').setView([-6.8244, 107.1415], 10);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution: '&copy; OpenStreetMap'
@@ -1256,13 +1282,13 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
                             bounds.push([lat, lng]);
 
                             let popupContent = `
-                                <div style="font-family: inherit; font-size: 12px; line-height: 1.4;">
-                                    <strong style="font-size: 14px; color: #4338ca; display: block; margin-bottom: 4px;">${item.nama_pelanggan}</strong>
+                                <div style="font-family: inherit; font-size: 12px; line-height: 1.4; color: #111111; background-color: #FFFFFF; border: 1px solid #111111; padding: 8px; border-radius: 10px;">
+                                    <strong style="font-size: 14px; color: #111111; display: block; margin-bottom: 4px;">${item.nama_pelanggan}</strong>
                                     📍 <b>Alamat:</b> ${item.alamat || '-'}<br>
                                     📞 <b>Telepon:</b> ${item.telepon || '-'}<br>
-                                    💼 <b>Layanan:</b> <span style="color: #059669; font-weight: bold;">${item.layanan_dipilih}</span><br>
+                                    💼 <b>Layanan:</b> <span style="font-weight: 800;">${item.layanan_dipilih}</span><br>
                                     📅 <b>Mulai:</b> ${item.tanggal_mulai}<br>
-                                    📌 <b>Status:</b> <span style="font-weight: bold; color: ${item.status === 'Aktif' ? '#10b981' : '#64748b'};">${item.status}</span>
+                                    📌 <b>Status:</b> <span style="font-weight: 800;">${item.status}</span>
                                 </div>
                             `;
 
@@ -1280,61 +1306,59 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
     });
     </script>
 
-<!-- ================= SECTION KONTAK ================= -->
-    <section id="kontak" class="py-20 bg-slate-900 text-white" data-aos="fade-up" data-aos-duration="1000">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <!-- ================= SECTION KONTAK (PARALLAX ACCENT) ================= -->
+    <section id="kontak" class="relative py-20 overflow-hidden border-t" style="background-color: var(--p-light-gray); color: var(--p-black); border-color: var(--p-light-gray);" data-aos="fade-up" data-aos-duration="1000">
+        <div class="parallax-bg absolute -top-24 -right-24 w-96 h-96 rounded-full blur-3xl pointer-events-none" style="background-color: rgba(255, 255, 255, 0.7);" data-parallax-speed="-0.2"></div>
+        <div class="parallax-bg absolute -bottom-24 -left-24 w-96 h-96 rounded-full blur-3xl pointer-events-none" style="background-color: rgba(255, 255, 255, 0.6);" data-parallax-speed="0.2"></div>
+
+        <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
                 
                 <div class="lg:col-span-6">
-                    <span class="text-indigo-400 font-semibold text-xs uppercase tracking-wider bg-indigo-500/10 px-3.5 py-1.5 rounded-full border border-indigo-500/20">Hubungi Kami</span>
-                    <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-3 mb-4">Mari Terhubung dengan LPK Bhakti Kencana</h2>
-                    <p class="text-slate-300 text-sm leading-relaxed mb-8">
+                    <span class="font-extrabold text-xs uppercase tracking-wider px-3.5 py-1.5 rounded-full border txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">Hubungi Kami</span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-3 mb-4 txt-hitam">Mari Terhubung dengan LPK Bhakti Kencana</h2>
+                    <p class="text-sm leading-relaxed mb-8 font-medium txt-hitam">
                         Punya pertanyaan seputar penitipan anak, layanan home care lansia, atau jadwal pendaftaran pelatihan kerja? Silakan kunjungi kantor kami di Cianjur atau hubungi kontak resmi di bawah ini.
                     </p>
                     
-                    <div class="space-y-4 text-sm text-slate-300">
+                    <div class="space-y-4 text-sm txt-hitam">
                         <div class="flex items-start space-x-3.5">
-                            <div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center flex-shrink-0 text-indigo-400">
+                            <div class="w-10 h-10 rounded-xl border flex items-center justify-center flex-shrink-0 txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
                             </div>
                             <div>
-                                <span class="font-semibold text-white block">Alamat Kantor</span>
-                                <span class="text-xs text-slate-400 block mb-1">Jl. Lkr. Selatan No.22, Bojong, Kec. Karangtengah, Kabupaten Cianjur, Jawa Barat 43281</span>
-                                <!-- Link teks menggunakan URL presisi baru -->
-                                <a href="https://www.google.com/maps/place/POLITEKNIK+BHAKTI+KENCANA/@-6.803601,107.1783545,763m/data=!3m1!1e3!4m6!3m5!1s0x2e6853d3c1dd7ec5:0xbac1a89e3f5507c0!8m2!3d-6.8039632!4d107.1788266!16s%2Fg%2F11z3cddw78?entry=ttu&g_ep=EgoyMDI2MTEwNC4wIKXMDSoASAFQAw%3D%3D" target="_blank" class="text-xs text-indigo-400 font-medium hover:underline inline-flex items-center gap-1">
+                                <span class="font-extrabold block txt-hitam">Alamat Kantor</span>
+                                <span class="text-xs block mb-1 font-medium txt-hitam">Jl. Lkr. Selatan No.22, Bojong, Kec. Karangtengah, Kabupaten Cianjur, Jawa Barat 43281</span>
+                                <a href="https://www.google.com/maps/place/POLITEKNIK+BHAKTI+KENCANA/@-6.803601,107.1783545,763m/data=!3m1!1e3!4m6!3m5!1s0x2e6853d3c1dd7ec5:0xbac1a89e3f5507c0!8m2!3d-6.8039632!4d107.1788266!16s%2Fg%2F11z3cddw78?entry=ttu&g_ep=EgoyMDI2MTEwNC4wIKXMDSoASAFQAw%3D%3D" target="_blank" class="text-xs font-extrabold hover:underline inline-flex items-center gap-1 txt-hitam">
                                     📍 Buka di Google Maps &rarr;
                                 </a>
                             </div>
                         </div>
 
                         <div class="flex items-center space-x-3.5">
-                            <div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center flex-shrink-0 text-emerald-400">
+                            <div class="w-10 h-10 rounded-xl border flex items-center justify-center flex-shrink-0 txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">
                                 <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
                             </div>
                             <div>
-                                <span class="font-semibold text-white block">WhatsApp Admin</span>
-                                <a href="https://wa.me/6285793787231" target="_blank" class="text-xs text-indigo-400 hover:underline">085793787231</a>
+                                <span class="font-extrabold block txt-hitam">WhatsApp Admin</span>
+                                <a href="https://wa.me/6285793787231" target="_blank" class="text-xs font-extrabold hover:underline txt-hitam">085793787231</a>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Sisi Kanan: Google Maps Card dengan Link Presisi Baru -->
+                <!-- Sisi Kanan: Google Maps Card -->
                 <div class="lg:col-span-6">
-                    <div class="bg-slate-800 p-2 rounded-2xl border border-slate-700 shadow-xl overflow-hidden">
-                        <!-- Seluruh kotak peta menggunakan URL presisi baru -->
+                    <div class="p-2 rounded-2xl border overflow-hidden" style="background-color: var(--p-white); border-color: var(--p-white);">
                         <a href="https://www.google.com/maps/place/POLITEKNIK+BHAKTI+KENCANA/@-6.803601,107.1783545,763m/data=!3m1!1e3!4m6!3m5!1s0x2e6853d3c1dd7ec5:0xbac1a89e3f5507c0!8m2!3d-6.8039632!4d107.1788266!16s%2Fg%2F11z3cddw78?entry=ttu&g_ep=EgoyMDI2MTEwNC4wIKXMDSoASAFQAw%3D%3D" target="_blank" class="block w-full h-[350px] sm:h-[400px] rounded-xl overflow-hidden relative group cursor-pointer">
-                            
-                            <!-- Iframe Peta -->
                             <iframe 
-                                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3960.835408990714!2d107.1788266!3d-6.8039632!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2e6853d3c1dd7ec5%3A0xbac1a89e3f5507c0!2sPOLITEKNIK+BHAKTI+KENCANA!5e0!3m2!1sid!2sid!4v1600000000000!5m2!1sid!2sid" 
+                                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3960.835408990714!2d107.1788266!3d-6.8039632!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2e6853d3c1dd7ec5:0xbac1a89e3f5507c0!2sPOLITEKNIK+BHAKTI+KENCANA!5e0!3m2!1sid!2sid!4v1600000000000!5m2!1sid!2sid" 
                                 width="100%" height="100%" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
-                                class="w-full h-full grayscale group-hover:grayscale-0 transition duration-500 pointer-events-none">
+                                class="w-full h-full transition duration-500 pointer-events-none" style="filter: grayscale(100%) contrast(105%);">
                             </iframe>
 
-                            <!-- Tombol Aksi Timbul -->
-                            <div class="absolute inset-0 bg-slate-950/20 group-hover:bg-transparent transition flex items-end justify-center pb-4">
-                                <span class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg transition inline-flex items-center gap-1.5 backdrop-blur-sm">
+                            <div class="absolute inset-0 transition flex items-end justify-center pb-4" style="background-color: rgba(243, 244, 246, 0.25);">
+                                <span class="text-xs px-4 py-2.5 rounded-xl transition inline-flex items-center gap-1.5 btn-booking">
                                     📍 Klik untuk Buka di Google Maps
                                 </span>
                             </div>
@@ -1348,43 +1372,43 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
 
     <!-- ================= WIDGET ASISTEN AI ================= -->
     <div class="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 flex items-center space-x-3">
-        <div class="bg-white px-4 py-2 rounded-2xl shadow-lg border border-slate-200 text-xs font-semibold text-slate-700 hidden sm:block animate-bounce">
+        <div class="px-4 py-2 rounded-2xl border text-xs font-extrabold hidden sm:block animate-bounce txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">
             💬 Tanya Asisten AI 24 Jam
         </div>
 
-        <button id="ai-chat-btn" class="bg-indigo-600 hover:bg-indigo-700 w-14 h-14 sm:w-16 sm:h-16 rounded-full shadow-2xl flex items-center justify-center transition hover:scale-110 overflow-hidden border-2 border-white focus:outline-none relative flex-shrink-0 cursor-pointer" aria-label="Buka Chat AI">
+        <button id="ai-chat-btn" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center transition hover:scale-110 overflow-hidden border-2 focus:outline-none relative flex-shrink-0 cursor-pointer" style="background-color: var(--p-white); border-color: var(--p-black);" aria-label="Buka Chat AI">
             <img src="assets/img/ai.png" alt="Asisten AI" class="w-full h-full object-cover">
         </button>
 
-        <div id="ai-chat-popup" class="hidden absolute bottom-20 right-0 w-[92vw] sm:w-[440px] max-w-[480px] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col h-[75vh] sm:h-[580px] transition-all">
-            <div class="bg-indigo-900 text-white p-4 flex items-center justify-between flex-shrink-0">
+        <div id="ai-chat-popup" class="hidden absolute bottom-20 right-0 w-[92vw] sm:w-[440px] max-w-[480px] rounded-2xl border overflow-hidden flex flex-col h-[75vh] sm:h-[580px] transition-all" style="background-color: var(--p-white); border-color: var(--p-black);">
+            <div class="p-4 flex items-center justify-between flex-shrink-0 border-b txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-black);">
                 <div class="flex items-center space-x-3">
-                    <div class="w-10 h-10 rounded-full bg-indigo-700 overflow-hidden border border-indigo-400 flex-shrink-0">
+                    <div class="w-10 h-10 rounded-full overflow-hidden border flex-shrink-0" style="background-color: var(--p-white); border-color: var(--p-black);">
                         <img src="assets/img/ai.png" alt="AI" class="w-full h-full object-cover">
                     </div>
                     <div>
-                        <h4 class="font-bold text-sm">Cika Asisten Ai</h4>
-                        <span class="text-xs text-emerald-400 flex items-center gap-1">● Online Siap Membantu</span>
+                        <h4 class="font-extrabold text-sm txt-hitam">Cika Asisten Ai</h4>
+                        <span class="text-xs font-bold flex items-center gap-1 txt-hitam">● Online Siap Membantu</span>
                     </div>
                 </div>
-                <button id="ai-close-btn" class="text-slate-300 hover:text-white p-1 rounded-lg transition cursor-pointer">
+                <button id="ai-close-btn" class="hover:opacity-75 p-1 rounded-lg transition cursor-pointer txt-hitam">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                     </svg>
                 </button>
             </div>
 
-            <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-4 bg-slate-50 text-sm">
+            <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-4 text-sm" style="background-color: var(--p-white);">
                 <div class="flex items-start space-x-2">
-                    <div class="bg-indigo-600 text-white p-3.5 rounded-2xl rounded-tl-none max-w-[90%] shadow-sm leading-relaxed text-xs sm:text-sm">
+                    <div class="p-3.5 rounded-2xl rounded-tl-none max-w-[90%] leading-relaxed text-xs sm:text-sm font-medium border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);">
                         Halo! Selamat datang di LPK Bhakti Kencana Cianjur. Ada yang bisa saya bantu? Ketik nama pekerja atau tanyakan jadwal yang tersedia 😊
                     </div>
                 </div>
             </div>
 
-            <div class="p-3 bg-white border-t border-slate-100 flex items-center space-x-2 flex-shrink-0">
-                <input type="text" id="chat-input" placeholder="Ketik nama pekerja / tanyakan jadwal..." class="flex-1 px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <button id="chat-send" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-medium text-sm transition flex-shrink-0 cursor-pointer">Kirim</button>
+            <div class="p-3 border-t flex items-center space-x-2 flex-shrink-0" style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);">
+                <input type="text" id="chat-input" placeholder="Ketik nama pekerja / tanyakan jadwal..." class="flex-1 px-4 py-2.5 border rounded-xl text-sm focus:outline-none font-medium txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">
+                <button id="chat-send" class="px-4 py-2.5 rounded-xl text-sm transition flex-shrink-0 cursor-pointer btn-booking">Kirim</button>
             </div>
         </div>
     </div>
@@ -1407,8 +1431,8 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
                 const bubble = document.createElement('div');
                 bubble.className = isUser ? 'flex justify-end' : 'flex items-start space-x-2';
                 bubble.innerHTML = isUser 
-                    ? `<div class="bg-emerald-600 text-white p-3 rounded-2xl rounded-tr-none max-w-[85%] shadow-sm leading-relaxed text-xs sm:text-sm">${chat.message}</div>`
-                    : `<div class="bg-indigo-600 text-white p-3.5 rounded-2xl rounded-tl-none max-w-[95%] shadow-sm leading-relaxed text-xs sm:text-sm">${chat.message}</div>`;
+                    ? `<div class="p-3 rounded-2xl rounded-tr-none max-w-[85%] leading-relaxed text-xs sm:text-sm font-semibold border txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">${chat.message}</div>`
+                    : `<div class="p-3.5 rounded-2xl rounded-tl-none max-w-[95%] leading-relaxed text-xs sm:text-sm font-medium border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);">${chat.message}</div>`;
                 chatMessages.appendChild(bubble);
             });
             chatMessages.scrollTop = chatMessages.scrollHeight;
@@ -1425,7 +1449,7 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
 
         function renderScheduleTable(pekerjaArray, filterType) {
             if (!pekerjaArray || pekerjaArray.length === 0) {
-                return `<div class="mt-2 p-3 bg-amber-50 text-amber-800 text-xs rounded-xl border border-amber-200">⚠️ Maaf, data pekerja tidak ditemukan.</div>`;
+                return `<div class="mt-2 p-3 text-xs rounded-xl border font-bold txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">⚠️ Maaf, data pekerja tidak ditemukan.</div>`;
             }
 
             let titleBadge = "📋 Daftar Pekerja & Jadwal";
@@ -1433,37 +1457,38 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
             if (filterType === 'bertugas') titleBadge = "📌 Pekerja yang SEDANG BERTUGAS";
 
             let tableHtml = `
-                <div class="mt-3 bg-white border border-slate-200 rounded-xl shadow-md overflow-hidden text-xs text-slate-800">
-                    <div class="bg-indigo-900 text-white px-3.5 py-2.5 font-bold flex justify-between items-center">
+                <div class="mt-3 border rounded-xl overflow-hidden text-xs txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">
+                    <div class="px-3.5 py-2.5 font-extrabold flex justify-between items-center txt-hitam" style="background-color: var(--p-light-gray);">
                         <span>${titleBadge}</span>
-                        <span class="bg-indigo-700 text-indigo-100 px-2.5 py-0.5 rounded-full text-[10px]">${pekerjaArray.length} Orang</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">${pekerjaArray.length} Orang</span>
                     </div>
                     <div class="overflow-x-auto max-h-60">
                         <table class="w-full text-left border-collapse whitespace-nowrap">
-                            <thead class="bg-slate-100 text-slate-700 sticky top-0 border-b border-slate-200 z-10">
+                            <thead class="sticky top-0 border-b z-10 txt-hitam" style="background-color: var(--p-white); border-color: var(--p-light-gray);">
                                 <tr>
-                                    <th class="p-3 font-semibold">Nama</th>
-                                    <th class="p-3 font-semibold">Spesialisasi</th>
-                                    <th class="p-3 font-semibold">Status</th>
-                                    <th class="p-3 font-semibold text-center">Aksi</th>
+                                    <th class="p-3 font-extrabold">Nama</th>
+                                    <th class="p-3 font-extrabold">Spesialisasi</th>
+                                    <th class="p-3 font-extrabold">Status</th>
+                                    <th class="p-3 font-extrabold text-center">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-100">
+                            <tbody class="divide-y" style="border-color: var(--p-light-gray);">
             `;
 
             pekerjaArray.forEach(p => {
                 const isAvailable = p.status_pekerja.toLowerCase().includes('tersedia');
-                const badgeClass = isAvailable ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800';
+                const badgeBg = isAvailable ? 'var(--p-black)' : 'var(--p-light-gray)';
+                const badgeColor = isAvailable ? 'var(--p-white)' : 'var(--p-black)';
                 const textMessage = `Halo Admin LPK Bhakti Kencana, saya ingin booking pekerja atas nama *${p.nama_lengkap}* (${p.spesialisasi}).`;
                 const waLink = `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(textMessage)}`;
 
                 tableHtml += `
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="p-3 font-bold text-slate-900">${p.nama_lengkap}</td>
-                        <td class="p-3 text-slate-700">${p.spesialisasi}</td>
-                        <td class="p-3"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${badgeClass}">${p.status_pekerja}</span></td>
+                    <tr class="transition">
+                        <td class="p-3 font-extrabold txt-hitam">${p.nama_lengkap}</td>
+                        <td class="p-3 font-semibold txt-hitam">${p.spesialisasi}</td>
+                        <td class="p-3"><span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold border" style="background-color: ${badgeBg}; color: ${badgeColor}; border-color: var(--p-black);">${p.status_pekerja}</span></td>
                         <td class="p-3 text-center">
-                            <a href="${waLink}" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-semibold text-[11px] inline-flex items-center gap-1 transition shadow-sm">💬 Booking WA</a>
+                            <a href="${waLink}" target="_blank" class="px-3 py-1.5 rounded-lg text-[11px] inline-flex items-center gap-1 transition btn-booking">💬 Booking WA</a>
                         </td>
                     </tr>
                 `;
@@ -1479,7 +1504,7 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
 
             const userBubble = document.createElement('div');
             userBubble.className = 'flex justify-end';
-            userBubble.innerHTML = `<div class="bg-emerald-600 text-white p-3 rounded-2xl rounded-tr-none max-w-[85%] shadow-sm leading-relaxed text-xs sm:text-sm">${userText}</div>`;
+            userBubble.innerHTML = `<div class="p-3 rounded-2xl rounded-tr-none max-w-[85%] leading-relaxed text-xs sm:text-sm font-semibold border txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">${userText}</div>`;
             chatMessages.appendChild(userBubble);
             
             chatInput.value = '';
@@ -1491,7 +1516,7 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
             const loadingBubble = document.createElement('div');
             loadingBubble.id = 'loading-ai';
             loadingBubble.className = 'flex items-start space-x-2';
-            loadingBubble.innerHTML = `<div class="bg-slate-200 text-slate-600 p-3 rounded-2xl rounded-tl-none max-w-[85%] text-xs italic animate-pulse">Cika sedang menyiapkan informasi...</div>`;
+            loadingBubble.innerHTML = `<div class="p-3 rounded-2xl rounded-tl-none max-w-[85%] text-xs italic font-semibold animate-pulse border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);">Cika sedang menyiapkan informasi...</div>`;
             chatMessages.appendChild(loadingBubble);
             chatMessages.scrollTop = chatMessages.scrollHeight;
 
@@ -1509,10 +1534,10 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
                 const aiBubble = document.createElement('div');
                 aiBubble.className = 'flex items-start space-x-2';
                 
-                let contentHtml = `<div class="bg-indigo-600 text-white p-3.5 rounded-2xl rounded-tl-none max-w-[95%] shadow-sm leading-relaxed text-xs sm:text-sm">${data.reply}</div>`;
+                let contentHtml = `<div class="p-3.5 rounded-2xl rounded-tl-none max-w-[95%] leading-relaxed text-xs sm:text-sm font-medium border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);">${data.reply}</div>`;
                 if (data.show_table && data.pekerja_data) {
                     contentHtml = `
-                        <div class="bg-indigo-600 text-white p-3.5 rounded-2xl rounded-tl-none max-w-[98%] shadow-sm leading-relaxed text-xs sm:text-sm">
+                        <div class="p-3.5 rounded-2xl rounded-tl-none max-w-[98%] leading-relaxed text-xs sm:text-sm font-medium border txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);">
                             <div class="mb-2">${data.reply}</div>
                             ${renderScheduleTable(data.pekerja_data, data.filter_type)}
                         </div>
@@ -1532,7 +1557,7 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
                 
                 const errBubble = document.createElement('div');
                 errBubble.className = 'flex items-start space-x-2';
-                errBubble.innerHTML = `<div class="bg-rose-600 text-white p-3 rounded-2xl rounded-tr-none max-w-[85%] shadow-sm text-xs">Maaf, terjadi kendala koneksi. Silakan coba lagi.</div>`;
+                errBubble.innerHTML = `<div class="p-3 rounded-2xl rounded-tr-none max-w-[85%] text-xs font-extrabold border txt-hitam" style="background-color: var(--p-white); border-color: var(--p-black);">Maaf, terjadi kendala koneksi. Silakan coba lagi.</div>`;
                 chatMessages.appendChild(errBubble);
                 chatMessages.scrollTop = chatMessages.scrollHeight;
             }
@@ -1540,6 +1565,71 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
 
         chatSend.addEventListener('click', handleSendMessage);
         chatInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleSendMessage(); });
+    </script>
+
+    <!-- ================= ENGINE SCROLLPINNING, PARALLAX & HORIZONTAL SCROLL ================= -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const progressBar = document.getElementById("scroll-progress-bar");
+            const parallaxEls = document.querySelectorAll(".parallax-bg");
+            const layananStage = document.getElementById("layanan-scroll-stage");
+            const layananTrack = document.getElementById("layanan-horizontal-track");
+            const layananContainer = document.getElementById("layanan-container");
+            const layananHProgress = document.getElementById("layanan-h-progress");
+
+            let ticking = false;
+
+            function updateScrollEffects() {
+                const scrollY = window.scrollY || window.pageYOffset;
+                const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+
+                if (progressBar) {
+                    const globalPct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollY / docHeight) * 100)) : 0;
+                    progressBar.style.width = globalPct + "%";
+                }
+
+                parallaxEls.forEach(el => {
+                    const parent = el.parentElement;
+                    if (!parent) return;
+                    const rect = parent.getBoundingClientRect();
+                    const speed = parseFloat(el.getAttribute("data-parallax-speed")) || 0.2;
+                    const centerOffset = rect.top + rect.height / 2 - window.innerHeight / 2;
+                    const yOffset = -centerOffset * speed;
+                    el.style.setProperty("--parallax-y", yOffset.toFixed(1) + "px");
+                });
+
+                if (layananStage && layananTrack && layananContainer && window.innerWidth >= 1024) {
+                    const stageRect = layananStage.getBoundingClientRect();
+                    const scrollableDistance = layananStage.offsetHeight - window.innerHeight;
+
+                    if (scrollableDistance > 0) {
+                        const rawProgress = -stageRect.top / scrollableDistance;
+                        const clampedProgress = Math.min(1, Math.max(0, rawProgress));
+                        const maxHorizontalMove = Math.max(0, layananTrack.scrollWidth - layananContainer.clientWidth);
+
+                        layananTrack.style.transform = `translate3d(-${(clampedProgress * maxHorizontalMove).toFixed(1)}px, 0, 0)`;
+
+                        if (layananHProgress) {
+                            layananHProgress.style.width = (clampedProgress * 100).toFixed(1) + "%";
+                        }
+                    }
+                } else if (layananTrack) {
+                    layananTrack.style.transform = "translate3d(0, 0, 0)";
+                }
+
+                ticking = false;
+            }
+
+            window.addEventListener("scroll", function() {
+                if (!ticking) {
+                    window.requestAnimationFrame(updateScrollEffects);
+                    ticking = true;
+                }
+            }, { passive: true });
+
+            window.addEventListener("resize", updateScrollEffects);
+            updateScrollEffects();
+        });
     </script>
 
     <!-- Inisialisasi AOS Animation Library -->
@@ -1554,7 +1644,7 @@ $status_teks = $is_aktif ? 'Dibuka' : 'Ditutup';
     </script>
 
     <!-- ================= FOOTER ================= -->
-    <footer class="bg-slate-900 text-slate-400 py-12 text-center text-sm border-t border-slate-800">
+    <footer class="py-12 text-center text-sm border-t font-bold txt-hitam" style="background-color: var(--p-light-gray); border-color: var(--p-light-gray);">
         <p>&copy; 2026/2027 LPK Politeknik Bhakti Kencana. All rights reserved.</p>
     </footer>
 
